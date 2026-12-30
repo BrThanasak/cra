@@ -6,6 +6,8 @@ seed history.json [{"url":"https://example.com/","title":"Example","lastVisit":"
 cra://open?url=${PAGE}
 expect-log loaded 127\.0\.0\.1
 cra://commandbar?query=abc123
+# The query reaches the field a moment after the bar opens, later on a busy Mac.
+until-log cra://debug?commandBarCommands=noop&label=typed command bar commands typed: query="abc123" field="abc123"
 cra://debug?commandBarCommands=moveToEndOfLine,moveLeft,scrollToBeginningOfDocument&label=home
 expect-log command bar commands home: query="abc123" field="abc123" selected=0\+0$
 cra://debug?commandBarCommands=moveToBeginningOfLine,moveRight,scrollToEndOfDocument&label=end
