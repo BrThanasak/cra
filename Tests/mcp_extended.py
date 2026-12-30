@@ -347,6 +347,14 @@ try:
     check('a file chosen before the reconnect still posts',eventually(lambda:uploaded.get('/upload/kept.txt'))==kept_file.read_bytes())
     value(again.tool('tab_close',{'tabId':kept}))
     check('closing the tab still removes its upload copies',bool(eventually(lambda:all(not p.exists() for p in staged))))
+    slept=value(again.tool('tab_open',{'url':url+'/slept-upload'}))['tabId'];ready(again,slept)
+    value(again.tool('page_upload',{'tabId':slept,'selector':'#upload','paths':[str(kept_file)]}))
+    slept_files=[p for p in (profile/'mcp-transfers').glob('upload-*/*/*') if p.is_file()]
+    # Sleeping from the sidebar side leaves the transfer to the sweep: the tab stays, its browser goes.
+    eventually(lambda:(command('cra://debug?sleepTabs=1'),not next(t for t in tabs(again) if t['id']==slept)['loaded'])[1])
+    value(again.tool('page_read',{'tabId':other}))
+    check('a tab put to sleep after an upload has its copies removed by the next page tool call',bool(slept_files) and bool(eventually(lambda:all(not p.exists() for p in slept_files))),slept_files)
+    value(again.tool('tab_close',{'tabId':slept}))
     value(again.tool('tab_close',{'tabId':other}))
     again.close();uploaded.clear()
     client=Client()
