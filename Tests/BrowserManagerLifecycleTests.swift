@@ -482,6 +482,7 @@ enum BrowserManagerLifecycleTests {
         historyVisitCase()
         await quitHistoryCase()
         fullscreenVideoOwnSpaceCase()
+        closedDownloadProfileCase()
         downloadSourceAdoptionCase()
         downloadOpenedByAddressCase()
         fullscreenTabClosedCase()
@@ -1471,6 +1472,32 @@ enum BrowserManagerLifecycleTests {
         defer { window.close() }
         window.contentView!.addSubview(runtime.browser.containerView)
         expect(PageProbe.viewState(runtime).hasSuffix(" display=none"), "the view state names the display the page's window is on")
+        manager.closeAll()
+    }
+
+    // promise: #3161
+    @MainActor
+    private static func closedDownloadProfileCase() {
+        let store = SidebarStore()
+        let manager = BrowserManager(store: store, favicons: FaviconCache(), container: NSView())
+        let observer = Observer()
+        manager.delegate = observer
+        var profile: String?
+        observer.onDownload = { _ in profile = manager.downloadSourceProfile }
+        for path in ["/tmp/Profile 2", nil] {
+            let url = "https://example.test/file"
+            let tab = store.createTab(url: url).id
+            store.profilePaths[tab] = path
+            manager.choosePageEngine(.webKit, for: tab, at: url)
+            let browser = manager.ensureRuntime(for: tab)!.browser
+            manager.browser(browser, didUpdateDownload: CraDownloadInfo())
+            expect(profile == store.profileDirectoryName(item: tab), "a live tab supplies its profile")
+            profile = nil
+            manager.unload(tab)
+            manager.browser(browser, didUpdateDownload: CraDownloadInfo())
+            expect(profile == (path == nil ? "Default" : "Profile 2"), "a late report keeps its WebKit profile")
+            expect(manager.downloadSourceProfile == nil, "a later report cannot inherit the previous profile")
+        }
         manager.closeAll()
     }
 
