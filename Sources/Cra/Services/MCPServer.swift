@@ -2827,6 +2827,12 @@ extension MCPServer {
                   let parent = store.item(after)?.parentID, store.item(parent)?.children.firstIndex(of: after) != nil else {
                 completion(MCPError.content("after must be another tab from tabs_list.", code: .invalidArgument)); return
             }
+            guard store.splitContaining(after) == nil else {
+                completion(MCPError.content("after is a tab in a split; move the split in Cra.", code: .failed)); return
+            }
+            if store.item(id)?.parentID != parent, let folder = store.liveFolder(containing: parent) {
+                completion(MCPError.content("after is in \(folder.displayTitle), a live folder; change it in Cra.", code: .failed)); return
+            }
             afterID = after
         }
         var sid = currentSpaceID
@@ -2839,7 +2845,11 @@ extension MCPServer {
         var targetFolder: SidebarItem?
         if let name = arguments["folder"] as? String {
             switch folderNamed(name, in: space) {
-            case .success(let named): targetFolder = named
+            case .success(let named):
+                if let folder = store.liveFolder(containing: named.id) {
+                    completion(MCPError.content("\(folder.displayTitle) is a live folder; change it in Cra.", code: .failed)); return
+                }
+                targetFolder = named
             case .failure(let refused): completion(MCPError.content(refused.message + " folder_create makes one.", code: .invalidArgument)); return
             }
         }
