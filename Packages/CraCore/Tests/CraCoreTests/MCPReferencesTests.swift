@@ -96,7 +96,7 @@ struct MCPReferencesTests {
         #expect(refs.reference(node: 1, document: "doc") == first)
         #expect(refs.reference(node: 2001, document: "next") != nil)
     }
-    @Test func limitNoticeNamesCountLimitAndWayOut() throws {
+    @Test(.bug("https://github.com/crabrowser/cra/issues/3184")) func limitNoticeNamesCountLimitAndWayOut() throws {
         #expect(MCPReferences.limitNotice(unreferenced: 0) == nil)
         let one = try #require(MCPReferences.limitNotice(unreferenced: 1))
         let many = try #require(MCPReferences.limitNotice(unreferenced: 100))

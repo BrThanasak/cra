@@ -279,7 +279,7 @@ struct MCPAgentSetupTests {
         #expect(MCPAgentSetup.state(of: cra, in: other, format: .codexTOML) == .absent)
     }
 
-    @Test func codexLeavesInlineServerTablesAlone() {
+    @Test(.bug("https://github.com/crabrowser/cra/issues/3183")) func codexLeavesInlineServerTablesAlone() {
         for text in [
             "mcp_servers = {}\n",
             "model = \"x\"\nmcp_servers = { other = { command = \"npx\" } }\n",

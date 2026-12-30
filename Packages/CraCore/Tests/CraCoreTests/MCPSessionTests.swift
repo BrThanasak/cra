@@ -243,7 +243,7 @@ struct MCPSessionTests {
         return ["content": [image, ["type": "text", "text": "Captured"]], "isError": false]
     }
 
-    @Test func oversizedScreenshotsKeepClickAndStatuses() async throws {
+    @Test(.bug("https://github.com/crabrowser/cra/issues/3180")) func oversizedScreenshotsKeepClickAndStatuses() async throws {
         let steps: [[String: Any]] = [
             ["tool": "page_click", "arguments": ["selector": "#go"]], ["tool": "page_screenshot"], ["tool": "page_screenshot"]
         ]
@@ -254,6 +254,16 @@ struct MCPSessionTests {
         #expect(content.filter { $0["type"] == "image" }.count == 1)
         #expect(content.contains { $0["text"] == "1. page_click: Clicked" })
         #expect(content.contains { $0["type"] == "text" && $0["text"]?.contains("page_screenshot") == true && $0["text"]?.contains("1 MiB") == true })
+    }
+
+    /// Each step's `result` (#3176) repeats its text in `content`: only those copies go when they put the reply over the limit.
+    @Test(.bug("https://github.com/crabrowser/cra/issues/3180")) func repeatedResultsGoBeforeAnythingElse() async throws {
+        let steps = Array(repeating: ["tool": "page_read"], count: 4)
+        let body = String(repeating: "x", count: 180_000)
+        let (content, rows, _) = try await batchReply(steps, results: Array(repeating: MCPProtocol.content(body), count: 4))
+        #expect(content.map { $0["text"] } == (1...4).map { "\($0). page_read: " + body })
+        #expect(rows.compactMap { $0["status"] as? String } == Array(repeating: "succeeded", count: 4))
+        #expect(rows.allSatisfy { $0["result"] == nil })
     }
 
     @Test func largestScreenshotGoesFirst() async throws {
@@ -281,7 +291,7 @@ struct MCPSessionTests {
         #expect(content.first?["text"]?.hasPrefix("1. page_screenshot: Image omitted") == true)
     }
 
-    @Test func oversizedIndexKeepsFailureAndSkippedSteps() async throws {
+    @Test(.bug("https://github.com/crabrowser/cra/issues/3180")) func oversizedIndexKeepsFailureAndSkippedSteps() async throws {
         let steps = Array(repeating: ["tool": "page_read"], count: 8)
         var read = MCPProtocol.content(String(repeating: "x", count: 190_000))
         read["structuredContent"] = ["body": String(repeating: "x", count: 180_000)]

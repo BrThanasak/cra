@@ -96,7 +96,7 @@ struct MCPSnapshotDiffTests {
         #expect(truncFollow["snapshotId"] as? String == truncCursor)
     }
 
-    @Test func refLimitNoticeSurvivesFullUnchangedAndDeltaReplies() {
+    @Test(.bug("https://github.com/crabrowser/cra/issues/3184")) func refLimitNoticeSurvivesFullUnchangedAndDeltaReplies() {
         var history = MCPSnapshotHistory(prefix: "55667788")
         let scope = MCPSnapshotDiff.Scope(interactive: true)
         let notice = "2 elements here have no ref: ref limit reached."

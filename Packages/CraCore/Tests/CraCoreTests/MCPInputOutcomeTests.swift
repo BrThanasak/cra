@@ -3,7 +3,7 @@ import Foundation
 import Testing
 
 struct MCPInputOutcomeTests {
-    @Test func successfulInputIncludesTheReport() throws {
+    @Test(.bug("https://github.com/crabrowser/cra/issues/3176")) func successfulInputIncludesTheReport() throws {
         let text = #"{"status":"completed","input":"chromium","trustedEvents":{"click":1},"changes":{"title":{"from":"before","to":"after"},"added":["button \"New\" e-1"]}}"#
         let result = MCPInputOutcome.adding(to: MCPProtocol.content(text), dispatched: true, observed: .completed)
         let structured = try #require(result["structuredContent"] as? [String: Any])

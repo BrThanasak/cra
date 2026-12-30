@@ -1002,6 +1002,7 @@ enum MCPInputTests {
         browser.calls.filter { ($0.method == "Input.dispatchMouseEvent" || $0.method == "Input.dispatchKeyEvent") && (type == nil || $0.params["type"] as? String == type) }
     }
 
+    // promise: #3177
     @MainActor
     private static func checkFrameRefIsRefusedWhenDisabled() async {
         let browser = frameRefBrowser(inspection: ["reason": "disabled", "message": "Error: Target is disabled or inert."])
@@ -1011,6 +1012,7 @@ enum MCPInputTests {
         expect(inputEvents(in: browser).isEmpty, "a disabled ref in a frame must get no input, got \(inputEvents(in: browser).count) events")
     }
 
+    // promise: #3177
     @MainActor
     private static func checkFrameRefClickLandsInMainViewportPixels() async {
         let browser = frameRefBrowser(inspection: frameInspection())
@@ -1023,6 +1025,7 @@ enum MCPInputTests {
                "a frame point (10, 20) in a frame at (150, 127) must press at (160, 147), got \(pressed.map { $0.params })")
     }
 
+    // promise: #3177
     @MainActor
     private static func checkFrameRefUnderAParentOverlayIsCovered() async {
         let browser = frameRefBrowser(inspection: frameInspection(), overlay: true)
@@ -1032,6 +1035,7 @@ enum MCPInputTests {
         expect(inputEvents(in: browser, type: "mousePressed").isEmpty, "a covered frame ref must get no press")
     }
 
+    // promise: #3177
     @MainActor
     private static func checkFrameRefThatNoFrameHoldsSendsNothing() async {
         let browser = frameRefBrowser(inspection: frameInspection(), childResolves: false)

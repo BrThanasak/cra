@@ -4,7 +4,7 @@ import Testing
 
 @MainActor
 struct MCPBatchTests {
-    @Test func stepsCarryOnlyTheIncludedText() async throws {
+    @Test(.bug("https://github.com/crabrowser/cra/issues/3176")) func stepsCarryOnlyTheIncludedText() async throws {
         for compact in [false, true] {
             let steps = [["tool": "page_snapshot"], ["tool": "page_screenshot"]]
             let result = await MCPBatch.run(steps, on: UUID(), compact: compact, disabledTools: { [] }, canContinue: { true }) { tool, _ in

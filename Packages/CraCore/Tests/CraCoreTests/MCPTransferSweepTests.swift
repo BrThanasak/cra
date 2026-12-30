@@ -4,12 +4,12 @@ import Testing
 struct MCPTransferSweepTests {
     private final class Browser {}
 
-    @Test func keepsCopiesOfALiveTabWhoseBrowserIsTheTransfers() {
+    @Test(.bug("https://github.com/crabrowser/cra/issues/3178")) func keepsCopiesOfALiveTabWhoseBrowserIsTheTransfers() {
         let browser = Browser()
         #expect(!MCPTransferSweep.isStale(tabInStore: true, transferBrowser: browser, runtimeBrowser: browser))
     }
 
-    @Test func sweepsCopiesOfATabGoneFromTheStore() {
+    @Test(.bug("https://github.com/crabrowser/cra/issues/3178")) func sweepsCopiesOfATabGoneFromTheStore() {
         let browser = Browser()
         #expect(MCPTransferSweep.isStale(tabInStore: false, transferBrowser: browser, runtimeBrowser: browser))
     }
