@@ -1185,6 +1185,7 @@ try:
     opened = value(panel)
     check("the outcome survives adding changes", panel["result"]["structuredContent"]["input"] ==
           {"status": "completed", "dispatchAttempted": True})
+    check("structured content reports the same changes", panel["result"]["structuredContent"]["changes"] == opened["changes"])
     added = opened["changes"].get("added", [])
     check("a click reports the elements it revealed, with refs", any(line.startswith('textbox "Panel title"') and " e-" in line for line in added), opened["changes"])
     posted = value(client.tool("page_click", tabId=tab, selector="#post"))
@@ -1261,6 +1262,7 @@ try:
     check("page_batch indexes the failure and the skipped step",
           [(r["step"], r["tool"], r["status"], r["contentStart"], r["contentCount"]) for r in rows] ==
           [(1, "page_fill", "succeeded", 0, 1), (2, "page_click", "failed", 1, 1), (3, "page_read", "not_run", 2, 1)], rows)
+    check("page_batch includes the fill result", rows[0]["result"] == json.loads(texts[0].removeprefix("1. page_fill: ")))
     check("page_batch runs steps in order and stops at a failure", batch["result"]["isError"] and texts[0].startswith("1. page_fill: ")
           and texts[1].startswith("2. page_click failed") and texts[2] == "3. page_read: not run" and js(tab, "document.getElementById('kb').value") == "batched", texts)
 
