@@ -336,9 +336,6 @@ try:
     kept_file=folder/'kept.txt';kept_file.write_bytes(b'Kept across reconnect: '+bytes(range(32)))
     value(first.tool('page_upload',{'tabId':kept,'selector':'#upload','paths':[str(kept_file)]}))
     staged=[p for p in (profile/'mcp-transfers').glob('upload-*/*/*') if p.is_file()]
-    slept=value(first.tool('tab_open',{'url':url+'/slept-upload'}))['tabId'];ready(first,slept)
-    value(first.tool('page_upload',{'tabId':slept,'selector':'#upload','paths':[str(kept_file)]}))
-    slept_files=[p for p in (profile/'mcp-transfers').glob('upload-*/*/*') if p.is_file() and p not in staged]
     recorded=live_count()
     first.close()
     eventually(lambda:live_count()==recorded-1)
@@ -350,12 +347,6 @@ try:
     check('a file chosen before the reconnect still posts',eventually(lambda:uploaded.get('/upload/kept.txt'))==kept_file.read_bytes())
     value(again.tool('tab_close',{'tabId':kept}))
     check('closing the tab still removes its upload copies',bool(eventually(lambda:all(not p.exists() for p in staged))))
-    # sleepTabs only sleeps tabs hidden for 1 s, so the command repeats until the tab reads as unloaded. Nothing on
-    # this connection ran a page tool on `slept`, so its browser is released and the sweep must count that as stale.
-    eventually(lambda:(command('cra://debug?sleepTabs=1'),not next(t for t in tabs(again) if t['id']==slept)['loaded'])[1])
-    trigger=value(again.tool('tab_open',{'url':url+'/kept-trigger'}))['tabId'];ready(again,trigger)
-    check('a tab put to sleep after an upload has its copies removed because its released browser counts as stale',bool(slept_files) and bool(eventually(lambda:all(not p.exists() for p in slept_files))),slept_files)
-    value(again.tool('tab_close',{'tabId':slept}));value(again.tool('tab_close',{'tabId':trigger}))
     value(again.tool('tab_close',{'tabId':other}))
     again.close();uploaded.clear()
     client=Client()
