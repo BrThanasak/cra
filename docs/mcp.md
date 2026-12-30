@@ -479,7 +479,9 @@ held 8–25 ms with 6–30 ms gaps.
   on the way. A custom dropdown is typed into (a typeahead) or clicked open (a button), then the
   matching option clicked: only an option of the popup the control owns (`aria-controls`,
   `aria-owns`, `aria-activedescendant`), else the one list inside its component or on screen.
-  Several or no matches are refused with what's showing.
+  Several or no matches are refused with what's showing. As with a disabled `<option>`, Cra
+  refuses to click a custom option if it or an ancestor has `disabled`, `aria-disabled="true"`
+  or `inert`.
 - **Dialogs**: while a JavaScript dialog is open the page waits for it, so every other tool on
   that tab returns at once with the dialog's text, and `tabs_list` shows it. The click or key
   that opened one returns `dialog_opened`. Answer it with `page_dialog`.

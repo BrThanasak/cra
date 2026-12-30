@@ -148,7 +148,7 @@ class Fixture(BaseHTTPRequestHandler):
                 else: self.wfile.write(delayed_body or b'Cra authenticated sample\n')
             except (BrokenPipeError, ConnectionResetError): pass
             return
-        page = {'/comment-upload': 'comment-upload.html', '/clearing-upload': 'clearing-upload.html', '/shadow-upload': 'shadow-upload.html', '/closed-shadow': 'closed-shadow.html', '/upload-frame': 'upload-frame.html', '/upload-components.js': 'upload-components.js', '/drag-target-ref': 'drag-target-ref.html', '/drag-target-frame': 'drag-target-frame.html'}.get(self.path.split('?', 1)[0], 'transfers.html')
+        page = {'/custom-select': 'custom-select.html', '/comment-upload': 'comment-upload.html', '/clearing-upload': 'clearing-upload.html', '/shadow-upload': 'shadow-upload.html', '/closed-shadow': 'closed-shadow.html', '/upload-frame': 'upload-frame.html', '/upload-components.js': 'upload-components.js', '/drag-target-ref': 'drag-target-ref.html', '/drag-target-frame': 'drag-target-frame.html'}.get(self.path.split('?', 1)[0], 'transfers.html')
         self.send_response(200)
         self.send_header('Content-Type', 'text/javascript' if page.endswith('.js') else 'text/html; charset=utf-8')
         if self.path == '/normal': self.send_header('Set-Cookie', 'mcp_fixture=session; Path=/; HttpOnly; SameSite=Strict')
@@ -345,6 +345,17 @@ try:
     check('background input does not alter foreground page',js(client,normal,'document.querySelector("#name").value')=='')
     screenshot=client.tool('page_screenshot',{'tabId':agent})
     check('windowless screenshot',screenshot['result']['content'][0]['type']=='image')
+    plans=value(client.tool('tab_open',{'url':url+'/custom-select','windowless':True}))['tabId']
+    ready(client,plans)
+    for plan in ('Pro','Team','Legacy'):
+        reply=client.tool('page_select',{'tabId':plans,'selector':'#plan','label':plan})['result']
+        message=reply['content'][0]['text']
+        clicked=js(client,plans,'window.clicked')
+        check(f'page_select refuses disabled {plan}',reply.get('isError') and 'disabled' in message and plan in message and clicked==[],(reply,clicked))
+    picked=value(client.tool('page_select',{'tabId':plans,'selector':'#plan','label':'Free'}))
+    clicked=js(client,plans,'window.clicked')
+    check('page_select clicks Free',picked.get('picked')=='Free' and clicked==['Free'],(picked,clicked))
+    value(client.tool('tab_close',{'tabId':plans}))
     (folder/'agent.jpg').write_bytes(base64.b64decode(screenshot['result']['content'][0]['data']))
     second=Client()
     check('agent tabs are connection-private',agent not in [t['id'] for t in tabs(second)])
