@@ -598,7 +598,7 @@ final class LittleWindow: NSPanel {
         }
         if event.type == .keyDown, AgentPill.isTakeOverKey(event),
            (windowController as? LittleWindowController)?.takeOverHandoff() == true { return }
-        if styleMask.contains(.nonactivatingPanel) || styleMask.contains(.titled), !NSApp.isActive, !HitchMonitor.background,
+        if styleMask.contains(.nonactivatingPanel) || styleMask.contains(.titled), !NSApp.isActive,
            [.leftMouseDown, .rightMouseDown, .otherMouseDown].contains(event.type) {
             // With the keyboard first, it is the window macOS keeps on Stage Manager's stage; else it brings the browser
             // window out of the strip.
