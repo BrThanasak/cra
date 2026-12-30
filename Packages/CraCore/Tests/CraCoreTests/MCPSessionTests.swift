@@ -272,6 +272,15 @@ struct MCPSessionTests {
         #expect(content.last?["text"]?.contains("1 MiB") == true)
     }
 
+    @Test func textOverflowKeepsImageOmissionLabel() async throws {
+        let steps = [["tool": "page_screenshot"]] + Array(repeating: ["tool": "page_read"], count: 6)
+        let image = ["content": [["type": "image", "data": String(repeating: "A", count: 600_000)]]]
+        var read = MCPProtocol.content(String(repeating: "x", count: 190_000))
+        read["structuredContent"] = ["body": String(repeating: "x", count: 180_000)]
+        let (content, _, _) = try await batchReply(steps, results: [image] + Array(repeating: read, count: 6))
+        #expect(content.first?["text"]?.hasPrefix("1. page_screenshot: Image omitted") == true)
+    }
+
     @Test func oversizedIndexKeepsFailureAndSkippedSteps() async throws {
         let steps = Array(repeating: ["tool": "page_read"], count: 8)
         var read = MCPProtocol.content(String(repeating: "x", count: 190_000))
