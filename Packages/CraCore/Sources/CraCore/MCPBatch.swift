@@ -3,7 +3,7 @@ import Foundation
 /// Each step runs against the same tab with its own permission checks and lease.
 @MainActor
 public enum MCPBatch {
-    nonisolated static func textResult(_ texts: [String]) -> Any {
+    private static func textResult(_ texts: [String]) -> Any {
         func parse(_ text: String) -> Any {
             (try? JSONSerialization.jsonObject(with: Data(text.utf8), options: [.fragmentsAllowed])) ?? text
         }

@@ -1035,7 +1035,12 @@ public enum MCPCommandLine {
                     stepFiles.append(path)
                 }
             }
-            let payload = MCPBatch.textResult(stepTexts)
+            let payload: Any
+            switch stepTexts.count {
+            case 0: payload = NSNull()
+            case 1: payload = parsedJSONOrText(stepTexts[0])
+            default: payload = stepTexts.map(parsedJSONOrText)
+            }
             var entry: [String: Any] = [
                 "step": step,
                 "tool": tool,
