@@ -34,6 +34,8 @@ final class TabRuntime {
         didSet { openerGeneration = opener?.pageGeneration }
     }
     private var openerGeneration: Int?
+    /// Chromium handed Cra a link's new page, possibly after navigation started (#3163).
+    var adoptedLink = false
     private var pageGeneration = 0
 
     func liveOpener(in store: SidebarStore, runtime: (UUID) -> TabRuntime?) -> UUID? {
@@ -767,6 +769,7 @@ final class BrowserManager: NSObject, @preconcurrency CraBrowserDelegate, WebKit
         let browser = PageEngines.makeBrowser(frame: container.bounds, url: nil, delegate: self, incognito: store.isIncognito(item: tabID),
                                               profilePath: store.profilePath(item: tabID), opener: opener)
         let page = register(browser: browser, tabID: tabID)
+        page.adoptedLink = opener != nil && !(browser is WebKitBrowser) && store.item(tabID)?.isEmptyTab == false
         if let opener, let source = self.tabID(of: opener) { page.opener = runtimes[source] }
         if opener != nil, pagesHiddenWithApp || pagesHiddenForDisplaySleep { page.needsPopupHiddenPulse = true }
         return browser

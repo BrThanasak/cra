@@ -722,6 +722,7 @@ enum BrowserManagerLifecycleTests {
         closedVideoStateCase()
         await widevineFailureCase()
         liveTabOpenerCase()
+        adoptedDownloadLinkCase()
         await backgroundTabToastCase()
         agentKeepsTabsBehindCase()
         popupFilterCase()
@@ -1759,6 +1760,33 @@ enum BrowserManagerLifecycleTests {
             expect(store.item(separated)?.tab?.muted == muted, "the separated tab is \(muted ? "muted" : "not muted"), as the page it took is")
         }
         manager.closeAll()
+    }
+
+    // promise: #3163
+    @MainActor
+    private static func adoptedDownloadLinkCase() {
+        let store = SidebarStore()
+        let manager = BrowserManager(store: store, favicons: FaviconCache(), container: NSView())
+        defer { manager.closeAll() }
+        let source = store.createTab(url: "https://example.test/").id
+        manager.show(source, focus: false)
+        let page = manager.runtime(for: source)!
+        expect(!page.adoptedLink, "a page Cra loaded itself needs an observed navigation")
+        let other = store.createTab(url: "https://example.test/webkit").id
+        manager.choosePageEngine(.webKit, for: other, at: "https://example.test/webkit")
+        let webKit = manager.ensureRuntime(for: other)!.browser
+        let cases: [(String, CraBrowser?, Bool)] = [
+            ("https://example.test/file", page.browser, true),
+            ("about:blank", page.browser, false),
+            ("https://example.test/file", nil, false),
+            ("https://example.test/file", webKit, false),
+        ]
+        for (url, opener, linked) in cases {
+            let tab = store.createTab(url: url).id
+            store.items[tab]?.isEmptyTab = url == "about:blank"
+            _ = manager.makePopupHost(for: tab, opener: opener)
+            expect(manager.runtime(for: tab)?.adoptedLink == linked, "adopted Chromium link for \(url) from \(String(describing: opener))")
+        }
     }
 
     @MainActor
