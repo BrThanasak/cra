@@ -1832,11 +1832,11 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
     private var downloadTabs: [UInt32: UUID] = [:]
 
     /// A new tab that never showed a page, only its download, goes, as in Chrome (DownloadTab, #3135). The tab it came
-    /// from is shown first: once the tab is gone, the engine reports the download to the profile's page used last
-    /// (bridge.mm DownloadPage). A WebKit page carries its own downloads, so its tab stays.
+    /// from is shown first: once the tab is gone, Chromium reports the download to the profile's page used last
+    /// (bridge.mm DownloadPage).
     private func closeTabThatOnlyDownloads(_ download: CraDownloadInfo, tab id: UUID, browser: CraBrowser) {
         // Its page goes a moment after the tab, and may report once more.
-        guard store.item(id) != nil, !browser.isAgent, !(browser is WebKitBrowser),
+        guard store.item(id) != nil, !browser.isAgent,
               DownloadTab.closes(placed: !download.fullPath.isEmpty, cancelled: download.state == .cancelled,
                                  startedHere: downloadTabs[download.identifier] == id, loading: browser.isLoading,
                                  pinned: store.isPinned(id), canGoBack: browser.canGoBack, committedLoad: browser.hasCommittedLoad,
