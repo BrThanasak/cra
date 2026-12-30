@@ -1839,9 +1839,10 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         guard store.item(id) != nil, !browser.isAgent, !(browser is WebKitBrowser),
               DownloadTab.closes(placed: !download.fullPath.isEmpty, cancelled: download.state == .cancelled,
                                  startedHere: downloadTabs[download.identifier] == id, loading: browser.isLoading,
-                                 pinned: store.isPinned(id), canGoBack: browser.canGoBack, committedLoad: browser.hasCommittedLoad,
+                                 pinned: store.isPinned(id), canGoBack: browser.canGoBack, committedLoad: browser.hasCommittedDocument,
                                  navigationStarts: browser.navigationStarts,
-                                 anotherPage: browsers.hasPage(besides: id, sharingProfileOf: browser)) else { return }
+                                 anotherPage: browsers.hasPage(besides: id, sharingProfileOf: browser),
+                                 adoptedLink: browsers.runtime(for: id)?.adoptedLink == true) else { return }
         // Typing in a field of Cra's (a rename, the command bar in the window) goes on: the next report closes the tab.
         let shown = selectedTabID == id
         if shown, ownFieldHasKeys { return }
