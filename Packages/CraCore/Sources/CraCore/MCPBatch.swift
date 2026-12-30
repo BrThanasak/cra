@@ -7,7 +7,7 @@ public enum MCPBatch {
         guard var result = reply["result"] as? [String: Any],
               var structured = result["structuredContent"] as? [String: Any],
               var rows = structured.removeValue(forKey: "steps") as? [[String: Any]],
-              var content = result["content"] as? [[String: Any]] else { return nil }
+              let original = result["content"] as? [[String: Any]] else { return nil }
         let id = reply["id"] ?? NSNull()
         func encode() -> Data? {
             try? MCPProtocol.encodeReply(MCPProtocol.result(id: id, value: result))
@@ -20,11 +20,12 @@ public enum MCPBatch {
         structured["steps"] = rows
         result["structuredContent"] = structured
         var remaining = byteCount
+        var content = original
         for text in [false, true] {
             var items: [(index: Int, size: Int, row: Int)] = []
             for (row, step) in rows.enumerated() {
                 guard let start = step["contentStart"] as? Int, let count = step["contentCount"] as? Int else { continue }
-                for index in start..<(start + count) where (content[index]["type"] as? String == "text") == text {
+                for index in start..<(start + count) where (original[index]["type"] as? String == "text") == text {
                     guard let data = try? MCPProtocol.encodeReply(content[index]) else { return nil }
                     items.append((index, data.count, row))
                 }
