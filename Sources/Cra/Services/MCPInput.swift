@@ -1047,6 +1047,9 @@ final class MCPInput {
           const w = norm(wanted);
           let hits = options.filter(o => label(o).some(t => norm(t) === w));
           if (!hits.length) hits = options.filter(o => norm(o.innerText).includes(w));
+          const enabled = hits.filter(o => !o.matches(':disabled') && !o.closest('[inert],[disabled],[aria-disabled="true"]'));
+          if (hits.length && !enabled.length) return {found: 0, disabled: (hits[0].innerText || '').trim() || wanted};
+          hits = enabled;
           const showing = options.slice(0, 20).map(o => (o.innerText || o.getAttribute('aria-label') || '').trim().slice(0, 60));
           if (hits.length !== 1) return {found: hits.length, showing};
           hits[0].scrollIntoView({block: 'nearest'});
@@ -1060,6 +1063,9 @@ final class MCPInput {
             let response = try await function(finder, arguments: [wanted])
             state = (response["result"] as? [String: Any])?["value"] as? [String: Any] ?? [:]
             if state["found"] as? Int == 1 { break }
+        }
+        if let option = state["disabled"] as? String {
+            throw Failure(message: "Option \"\(option)\" is disabled.")
         }
         guard state["found"] as? Int == 1, let x = state["x"] as? Double, let y = state["y"] as? Double else {
             let showing = (state["showing"] as? [String] ?? []).joined(separator: " | ")
