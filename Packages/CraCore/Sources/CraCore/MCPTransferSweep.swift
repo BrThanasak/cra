@@ -4,6 +4,7 @@ import Foundation
 public enum MCPTransferSweep {
     /// Stale unless the tab is still in the store and its runtime holds the browser the transfer was made for.
     public static func isStale(tabInStore: Bool, transferBrowser: AnyObject?, runtimeBrowser: AnyObject?) -> Bool {
-        false
+        guard tabInStore, let transferBrowser else { return true }
+        return transferBrowser !== runtimeBrowser
     }
 }

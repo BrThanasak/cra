@@ -1430,7 +1430,7 @@ extension MCPServer {
         guard MCPProtocol.navigable(browser.currentURL) else {
             reject(.pageUnavailable, "This tab isn't a web page (\(browser.currentURL.prefix(40))). Agents only work in http and https pages."); return
         }
-        for tabID in Array(transfers.keys) where agentTabs[tabID] == nil && (app.store.mcpTab(tabID) == nil || (transfers[tabID]?.browser).map { $0 !== app.runtime(for: tabID)?.browser } ?? true) {
+        for tabID in Array(transfers.keys) where agentTabs[tabID] == nil && MCPTransferSweep.isStale(tabInStore: app.store.mcpTab(tabID) != nil, transferBrowser: transfers[tabID]?.browser, runtimeBrowser: app.runtime(for: tabID)?.browser) {
             shownWindowlessTabs.removeValue(forKey: tabID)
             transfers.removeValue(forKey: tabID)?.close()
         }
