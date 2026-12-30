@@ -504,8 +504,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         CraBrowser.installViewSourceHandler()
         let dropsStartUpPage = { [weak self] (url: String, profile: String?) -> Bool in
             guard let self, HeadlessLaunch.dropsExtensionStartUpPages(headless: self.isHeadless),
-                  let pages = self.startUpPages,
-                  pages.drops(profile: profile, at: Date(), alreadyOpen: self.store.allTabs().contains(where: { $0.tab?.url == url })) else { return false }
+                  self.startUpPages?.drops(url, profile: profile, at: Date(),
+                                           alreadyOpen: self.store.allTabs().contains(where: { $0.tab?.url == url })) == true else { return false }
             NSLog("Cra: dropped start-up page from an extension (%@): %@", profile ?? "off the record", url)
             return true
         }
