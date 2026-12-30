@@ -333,13 +333,13 @@ try:
     kept=value(first.tool('tab_open',{'url':url+'/kept-upload'}))['tabId']
     marker=value(first.tool('tab_open',{'url':url+'/kept-marker','windowless':True}))['tabId']
     ready(first,kept);ready(first,marker)
-    recorded=live_count()
     kept_file=folder/'kept.txt';kept_file.write_bytes(b'Kept across reconnect: '+bytes(range(32)))
     value(first.tool('page_upload',{'tabId':kept,'selector':'#upload','paths':[str(kept_file)]}))
     staged=[p for p in (profile/'mcp-transfers').glob('upload-*/*/*') if p.is_file()]
     slept=value(first.tool('tab_open',{'url':url+'/slept-upload'}))['tabId'];ready(first,slept)
     value(first.tool('page_upload',{'tabId':slept,'selector':'#upload','paths':[str(kept_file)]}))
     slept_files=[p for p in (profile/'mcp-transfers').glob('upload-*/*/*') if p.is_file() and p not in staged]
+    recorded=live_count()
     first.close()
     eventually(lambda:live_count()==recorded-1)
     check('Cra keeps running after the first connection closes',process.poll() is None)
