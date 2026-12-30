@@ -945,9 +945,9 @@ enum MCPInputTests {
 
     /// A ref of a same-site child frame: the main world can't resolve it, the child's world can. The frame's own
     /// inspection answers `inspection`; its owner's content box starts at (150, 127); the parent's hit test at the
-    /// translated point finds `hitFrame`.
+    /// translated point finds the overlay, not the owner, when `overlay`.
     @MainActor
-    private static func frameRefBrowser(inspection: [String: Any], hitFrame: String = "child-1", childResolves: Bool = true) -> CraBrowser {
+    private static func frameRefBrowser(inspection: [String: Any], overlay: Bool = false, childResolves: Bool = true) -> CraBrowser {
         let browser = CraBrowser()
         let counts = ["pointerdown": 1, "mousedown": 1, "pointerup": 1, "mouseup": 1, "click": 1]
         var resolveAttempts = 0
@@ -959,6 +959,7 @@ enum MCPInputTests {
                 return (json(["executionContextId": params["frameId"] as? String == "child-1" ? 8 : 7]), nil)
             case "DOM.resolveNode":
                 resolveAttempts += 1
+                // The overlay is a node of the parent document: the frame's world can't resolve it.
                 if resolveAttempts == 1 || !childResolves { return (nil, "Node cannot be found in the current context") }
                 return (json(["object": ["objectId": "obj-frame-node"]]), nil)
             case "DOM.describeNode":
@@ -967,11 +968,11 @@ enum MCPInputTests {
                 return (json(["backendNodeId": 50]), nil)
             case "DOM.getBoxModel":
                 return (json(["model": ["content": [150.0, 127.0, 750.0, 127.0, 750.0, 427.0, 150.0, 427.0]]]), nil)
-            case "DOM.getNodeForLocation":
-                return (json(["backendNodeId": 60, "frameId": hitFrame]), nil)
             case "Runtime.callFunctionOn":
                 let fn = params["functionDeclaration"] as? String ?? ""
                 if fn.contains("this.stop") { return (json(["result": ["value": true]]), nil) }
+                // The parent document's hit test at the translated point: 1 the frame's owner, 2 something else.
+                if fn.contains("el === this") { return (json(["result": ["value": overlay ? 2 : 1]]), nil) }
                 if fn == "function(){return this.counts}" { return (json(["result": ["value": counts]]), nil) }
                 if fn.contains("expandedChanged") { return (json(["result": ["value": ["counts": counts]]]), nil) }
                 if fn.contains("gone:") { return (json(["result": ["value": ["gone": false, "pressed": true]]]), nil) }
@@ -1024,7 +1025,7 @@ enum MCPInputTests {
 
     @MainActor
     private static func checkFrameRefUnderAParentOverlayIsCovered() async {
-        let browser = frameRefBrowser(inspection: frameInspection(), hitFrame: "frame-1")
+        let browser = frameRefBrowser(inspection: frameInspection(), overlay: true)
         let result = await frameInput(browser).run(name: "page_click", arguments: ["ref": "e1"])
         expect(result["isError"] as? Bool == true, "a frame ref under a parent element must fail, got: \(resultText(from: result))")
         expect(resultText(from: result).contains("covered by another element"), "a frame ref under a parent element must be covered, got: \(resultText(from: result))")

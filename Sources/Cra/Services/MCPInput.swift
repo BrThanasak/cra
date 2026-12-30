@@ -79,6 +79,8 @@ final class MCPInput {
     private struct OutsideDocument: Error {}
     /// The child frame holding the target: the points its inspection returns are in that frame's viewport.
     private var childFrame: String?
+    /// The parent of each child frame of the page, so a frame's ancestors up to the main one can be walked.
+    private var frameParents: [String: String] = [:]
 
     func run(name: String, arguments: [String: Any]) async -> [String: Any] {
         let deadline = Task { @MainActor in
@@ -726,11 +728,12 @@ final class MCPInput {
     private func prepareInChildFrame(scroll: Bool, editing: Bool) async throws {
         let tree = try await call("Page.getFrameTree")
         var frames: [String] = []
-        var pending = [tree["frameTree"] as? [String: Any] ?? [:]]
-        while let next = pending.popLast(), frames.count < 20 {
+        var pending = [(tree["frameTree"] as? [String: Any] ?? [:], "")]
+        while let (next, parent) = pending.popLast(), frames.count < 20 {
+            let own = (next["frame"] as? [String: Any])?["id"] as? String ?? ""
             for child in next["childFrames"] as? [[String: Any]] ?? [] {
-                if let id = (child["frame"] as? [String: Any])?["id"] as? String { frames.append(id) }
-                pending.append(child)
+                if let id = (child["frame"] as? [String: Any])?["id"] as? String { frames.append(id); frameParents[id] = own }
+                pending.append((child, own))
             }
         }
         for frame in frames {
@@ -834,34 +837,56 @@ final class MCPInput {
         return try await inMainViewport(value, of: childFrame, hit: hit)
     }
 
-    /// Where the frame's content starts in the main viewport's CSS pixels (what Input.dispatchMouseEvent takes).
-    /// Read each time: the page may scroll or move the frame, and the box accounts for nesting.
+    /// The frame's owner element (in its parent's document) and where the frame's content starts in the main
+    /// viewport's CSS pixels (what Input.dispatchMouseEvent takes). Read each time: the page may scroll or move
+    /// the frame, and the box accounts for nesting.
     // shortcut: transformed iframes are offset by their untransformed content box, upgrade when an agent hits one
-    private func frameOrigin(_ frame: String) async throws -> CGPoint {
+    private func frameOwner(_ frame: String) async throws -> (node: Int, origin: CGPoint) {
         do {
             let owner = try await call("DOM.getFrameOwner", ["frameId": frame])
-            let box = try await call("DOM.getBoxModel", ["backendNodeId": owner["backendNodeId"] as? Int ?? 0])
+            let node = owner["backendNodeId"] as? Int ?? 0
+            let box = try await call("DOM.getBoxModel", ["backendNodeId": node])
             guard let quad = (box["model"] as? [String: Any])?["content"] as? [Double], quad.count == 8 else { throw Failure(message: "No frame box.") }
-            return CGPoint(x: quad[0], y: quad[1])
+            return (node, CGPoint(x: quad[0], y: quad[1]))
         } catch let failure as MCPCDP.Failure where failure.dialog == nil {
             throw Failure(message: "Stale ref: the frame is gone or has no box. Take a new snapshot.")
         }
     }
 
-    /// A frame's inspection with its point in the main viewport, checked against what the parent pages draw
-    /// over the frame, which the frame's own hit test can't see.
+    /// A frame's inspection with its point in the main viewport, checked against what the ancestor documents
+    /// draw over the frame, which the frame's own hit test can't see: at the point, each must hit the frame's
+    /// owner element (through open shadow roots). A point outside the main viewport hits nothing; the target
+    /// then needs scrolling, as one inside the frame does.
     private func inMainViewport(_ inspection: [String: Any], of frame: String, hit: Bool) async throws -> [String: Any] {
         var value = inspection
-        let origin = try await frameOrigin(frame)
-        let x = (value["x"] as? Double ?? 0) + origin.x, y = (value["y"] as? Double ?? 0) + origin.y
+        let own = try await frameOwner(frame)
+        let x = (value["x"] as? Double ?? 0) + own.origin.x, y = (value["y"] as? Double ?? 0) + own.origin.y
         value["x"] = x
         value["y"] = y
-        // A point outside the main viewport hits nothing; the target then needs scrolling, as one inside the frame does.
-        let hitFrame = (try? await call("DOM.getNodeForLocation", ["x": Int(x.rounded(.down)), "y": Int(y.rounded(.down))]))?["frameId"] as? String
-        if hitFrame != frame {
+        var inner = frame, owner = own.node, hits = 1
+        while hits == 1, let parent = frameParents[inner] {
+            // The owner sits in `parent`, whose own content starts at its owner's box (the main frame's at 0, 0).
+            let isMain = frameParents[parent] == nil
+            let outer = isMain ? (node: 0, origin: CGPoint.zero) : try await frameOwner(parent)
+            let world = try await call("Page.createIsolatedWorld", ["frameId": parent, "worldName": isMain ? "cra-mcp-input" : "cra-mcp-input-" + parent])
+            guard let context = world["executionContextId"] as? Int else { throw Failure(message: "No isolated inspection world.") }
+            let resolved = try await call("DOM.resolveNode", ["backendNodeId": owner, "executionContextId": context, "objectGroup": group])
+            guard let element = (resolved["object"] as? [String: Any])?["objectId"] as? String else { throw Failure(message: "Stale ref: the frame is gone. Take a new snapshot.") }
+            let response = try await call("Runtime.callFunctionOn", ["objectId": element, "returnByValue": true, "objectGroup": group, "arguments": [["value": x - outer.origin.x], ["value": y - outer.origin.y]], "functionDeclaration": """
+            function(x, y) {
+              let el = document.elementFromPoint(x, y);
+              while (el && el.shadowRoot) { const inner = el.shadowRoot.elementFromPoint(x, y); if (!inner || inner === el) break; el = inner; }
+              return el === this ? 1 : el ? 2 : 0;
+            }
+            """])
+            hits = (response["result"] as? [String: Any])?["value"] as? Int ?? 2
+            inner = parent
+            owner = outer.node
+        }
+        if hits != 1 {
             if hit { throw TargetFailure.inspection(.covered, "Error: Target is covered by another element.") }
             value["covered"] = true
-            if hitFrame == nil { value["inViewport"] = false }
+            if hits == 0 { value["inViewport"] = false }
         }
         return value
     }
@@ -1089,7 +1114,7 @@ final class MCPInput {
                 : showing.isEmpty ? "No options appeared for this control. Open it with page_click and click the option." : "No option matches \"\(wanted)\". Showing: \(showing).")
         }
         var origin = CGPoint.zero
-        if let childFrame { origin = try await frameOrigin(childFrame) }
+        if let childFrame { origin = try await frameOwner(childFrame).origin }
         let point = CGPoint(x: x + origin.x, y: y + origin.y)
         for step in path(to: point) {
             try await self.step(step)
