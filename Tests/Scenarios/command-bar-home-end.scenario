@@ -1,0 +1,19 @@
+# AppKit sends Home and End as document scroll commands. In the single-line command bar
+# they should move the caret, and End should accept a selected completion like ⌘→.
+seed settings.json {"hasSeenImportPrompt":true,"toolbarDefaultMigrated":true,"searchSuggestions":false}
+seed history.json [{"url":"https://example.com/","title":"Example","lastVisit":"2026-12-01T12:00:00Z","visitCount":8,"typedCount":4}]
+
+cra://open?url=${PAGE}
+expect-log loaded 127\.0\.0\.1
+cra://commandbar?query=abc123
+cra://debug?commandBarCommands=moveToEndOfLine,moveLeft,scrollToBeginningOfDocument&label=home
+expect-log command bar commands home: query="abc123" field="abc123" selected=0\+0$
+cra://debug?commandBarCommands=moveToBeginningOfLine,moveRight,scrollToEndOfDocument&label=end
+expect-log command bar commands end: query="abc123" field="abc123" selected=6\+0$
+cra://dismiss
+
+cra://commandbar
+cra://debug?commandBarEdit=examp
+until-log cra://debug?commandBarRows=example Cra command bar rows example: .*completion=example\.com
+cra://debug?commandBarCommands=scrollToEndOfDocument&label=complete
+expect-log command bar commands complete: query="example\.com" field="example\.com" selected=11\+0$
