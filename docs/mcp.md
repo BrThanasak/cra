@@ -585,8 +585,12 @@ tabs, windowless `page_download` transfers and `changes=false` do not set it. `c
   in flight or an input error that explicitly reports an uncertain outcome. Both error
   statuses stop the batch. `not_run` marks steps skipped after a failure or cancellation.
   A failure alone says nothing about side effects. Inspect the page before repeating an
-  action. The index is absent if the whole request is refused before the batch starts or
-  adding it would take the response over the 1 MB message limit.
+  action. The index is absent if Cra refuses the request before the batch starts.
+  If the reply exceeds 1 MiB, Cra first tries sending all results without the index.
+  If they still don't fit, Cra restores the index and replaces images, largest first,
+  then text results, largest first, with a short note in each item's place until the
+  reply fits. Finally, if needed, Cra removes each tool's own `structuredContent` from
+  the index rows. When Cra omits content, the index always reports every step's status.
 - `page_network` starts capturing on its first list call — or before navigation when you pass
   `captureNetwork=true` to `tab_open` or `page_navigate` (Cra's own DevTools session; pages can't
   see it) — and returns the last 100 of up to 1,000 requests: monotonic `id`, method, redacted

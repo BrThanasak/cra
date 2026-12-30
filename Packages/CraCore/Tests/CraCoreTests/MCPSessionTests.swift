@@ -266,21 +266,21 @@ struct MCPSessionTests {
     @Test func oversizedReadsKeepSmallerResults() async throws {
         let steps = Array(repeating: ["tool": "page_read"], count: 6)
         let body = String(repeating: "x", count: 190_000)
-        let (content, rows, _) = try await batchReply(steps, results: (1...6).map { MCPProtocol.content(body + String($0)) })
+        let (content, rows, _) = try await batchReply(steps, results: (1...6).map { MCPProtocol.content(body + String(repeating: "x", count: $0)) })
         #expect(rows.allSatisfy { $0["status"] as? String == "succeeded" })
-        #expect(content.first?["text"] == "1. page_read: " + body + "1")
+        #expect(content.first?["text"] == "1. page_read: " + body + "x")
         #expect(content.last?["text"]?.contains("1 MiB") == true)
     }
 
     @Test func oversizedIndexKeepsFailureAndSkippedSteps() async throws {
-        let steps = Array(repeating: ["tool": "page_read"], count: 4)
+        let steps = Array(repeating: ["tool": "page_read"], count: 8)
         var read = MCPProtocol.content(String(repeating: "x", count: 190_000))
-        read["structuredContent"] = ["body": String(repeating: "x", count: 550_000)]
+        read["structuredContent"] = ["body": String(repeating: "x", count: 180_000)]
         let failure = MCPProtocol.content("Failed", failed: true)
-        let (_, rows, result) = try await batchReply(steps, results: [read, read, failure])
+        let (_, rows, result) = try await batchReply(steps, results: Array(repeating: read, count: 6) + [failure])
         #expect(result["isError"] as? Bool == true)
         #expect((result["structuredContent"] as? [String: Any])?["error"] != nil)
-        #expect(rows.compactMap { $0["status"] as? String } == ["succeeded", "succeeded", "failed", "not_run"])
+        #expect(rows.compactMap { $0["status"] as? String } == Array(repeating: "succeeded", count: 6) + ["failed", "not_run"])
         #expect(rows.allSatisfy { $0["structuredContent"] == nil })
     }
 
