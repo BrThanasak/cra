@@ -640,8 +640,16 @@ final class BrowserManager: NSObject, @preconcurrency CraBrowserDelegate, WebKit
         guard let rt = runtimes[tabID], rt.browser.hostWindow == nil, let host = paneHost?(tabID) else { return false }
         return rt.browser.containerView.superview !== host
     }
-    /// The tab whose page the download being reported came from (set only during that report).
-    private(set) var downloadSourceTab: UUID?
+    private var downloadSource: (tab: UUID?, browser: CraBrowser)?
+    var downloadSourceTab: UUID? { downloadSource?.tab }
+
+    /// A WebKit download can finish after its tab closes, in a window now showing a different profile (#3161).
+    var downloadSourceProfile: String? {
+        guard let source = downloadSource else { return nil }
+        if let tab = source.tab, store.item(tab) != nil { return store.profileDirectoryName(item: tab) }
+        return (source.browser.profilePath as NSString?)?.lastPathComponent ?? "Default"
+    }
+
     /// Whether an address started the download being reported, not a click in a page (#1747); asking ends it, so the
     /// next download from the page that stayed is a click's again.
     func takeDownloadOpenedByAddress() -> Bool {
@@ -4456,9 +4464,10 @@ final class BrowserManager: NSObject, @preconcurrency CraBrowserDelegate, WebKit
 
     func browser(_ browser: CraBrowser, didUpdateDownload download: CraDownloadInfo) {
         // The delegate reads it during the call: Tidy Downloads names the file from that tab.
-        downloadSourceTab = tabID(of: browser)
+        let previous = downloadSource
+        downloadSource = (tabID(of: browser), browser)
+        defer { downloadSource = previous }
         delegate?.browserManager(download: download)
-        downloadSourceTab = nil
     }
 
     /// A page asks for the camera, microphone, notifications… Chrome asks in the tab that wants
