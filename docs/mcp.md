@@ -235,7 +235,8 @@ or minimised windows and with Cra in the background:
   into a folder or after another tab; rename, mute, put to sleep or wake it; make a folder in a
   space's pinned section, rename it, or delete it. `folder_delete` refuses a folder that still holds
   tabs unless `moveTabsToToday=true`, which moves them to Today first, so an agent never archives
-  them; ⇧⌘T brings a deleted folder back. Live folders are changed only in Cra.
+  them; ⇧⌘T brings a deleted folder back. `folder_delete` also refuses a folder that contains a live
+  folder at any depth. Live folders are changed only in Cra.
   `folder` is a folder's name, its path as `tabs_list` shows it (`Clients / Work`) or its ID. A name
   several folders in the space have is refused with a list of their IDs, never guessed.
 
