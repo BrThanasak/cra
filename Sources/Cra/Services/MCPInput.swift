@@ -75,8 +75,10 @@ final class MCPInput {
         self.canContinue = canContinue
     }
 
-    /// A ref outside the main document (a same-site iframe): it is acted on by its box.
+    /// A ref outside the main document (a same-site iframe): it is prepared in its own frame.
     private struct OutsideDocument: Error {}
+    /// The child frame holding the target: the points its inspection returns are in that frame's viewport.
+    private var childFrame: String?
 
     func run(name: String, arguments: [String: Any]) async -> [String: Any] {
         let deadline = Task { @MainActor in
@@ -106,15 +108,11 @@ final class MCPInput {
                     result = try await onTarget(name, arguments: arguments)
                 } catch is OutsideDocument {
                     await cleanup()
-                    if name == "page_upload" {
-                        // A file input has no point to click: find the ref's same-site frame instead.
-                        try await prepareInChildFrame()
-                        result = try await upload(arguments["paths"] as! [String], inFrame: true)
-                    } else if name == "page_drag" {
-                        throw Failure(message: "page_drag needs a ref or selector of the main document.")
-                    } else {
-                        result = try await atPoint(name, try await referencePoint(), arguments: arguments)
-                    }
+                    if name == "page_drag" { throw Failure(message: "page_drag needs a ref or selector of the main document.") }
+                    // The ref's same-site frame: its own document checks the target, as the main one does.
+                    let editing = name == "page_fill" || name == "page_type"
+                    try await prepareInChildFrame(scroll: name != "page_upload", editing: editing)
+                    result = name == "page_upload" ? try await upload(arguments["paths"] as! [String], inFrame: true) : try await onTarget(name, arguments: arguments)
                 }
             }
         } catch {
@@ -368,17 +366,6 @@ final class MCPInput {
         return content(result)
     }
 
-    /// The middle of a ref's box (a node in a same-site iframe), scrolled into view first.
-    private func referencePoint() async throws -> CGPoint {
-        guard let reference else { throw Failure(message: "Target is unavailable.") }
-        _ = try? await call("DOM.scrollIntoViewIfNeeded", ["backendNodeId": reference.node])
-        let quads = try await call("DOM.getContentQuads", ["backendNodeId": reference.node])
-        guard let quad = (quads["quads"] as? [[Double]])?.first, quad.count == 8 else {
-            throw Failure(message: "Stale ref or the element has no box. Take a new snapshot.")
-        }
-        return CGPoint(x: (quad[0] + quad[2] + quad[4] + quad[6]) / 4, y: (quad[1] + quad[3] + quad[5] + quad[7]) / 4)
-    }
-
     /// What is at a point, for the result: a short description, never a field's value.
     private func describe(_ point: CGPoint) async -> [String: Any] {
         let response = try? await function("""
@@ -550,6 +537,7 @@ final class MCPInput {
         let world = try await call("Page.createIsolatedWorld", ["frameId": child ?? frameID, "worldName": child.map { "cra-mcp-input-" + $0 } ?? "cra-mcp-input"])
         guard let context = world["executionContextId"] as? Int else { throw Failure(message: "No isolated inspection world.") }
         isolatedContext = context
+        childFrame = child
         let literal = String(decoding: try JSONSerialization.data(withJSONObject: [selector ?? ""]), as: UTF8.self)
         var retained: String?
         if let reference, selector != "html" {
@@ -735,7 +723,7 @@ final class MCPInput {
 
     /// For a ref in a same-site iframe (page_snapshot lists their elements): the child frame
     /// whose isolated world resolves the node to an element of its own document.
-    private func prepareInChildFrame() async throws {
+    private func prepareInChildFrame(scroll: Bool, editing: Bool) async throws {
         let tree = try await call("Page.getFrameTree")
         var frames: [String] = []
         var pending = [tree["frameTree"] as? [String: Any] ?? [:]]
@@ -746,11 +734,11 @@ final class MCPInput {
             }
         }
         for frame in frames {
-            do { try await prepare(selector: nil, scroll: false, frame: frame); return }
+            do { try await prepare(selector: nil, scroll: scroll, frame: frame, editing: editing); return }
             catch is OutsideDocument { continue }
             catch let failure as MCPCDP.Failure where failure.dialog == nil { continue }  // another site's frame
         }
-        throw Failure(message: "That ref is in another site's frame, which page_upload can't reach.")
+        throw Failure(message: "Stale or unreachable ref: no same-site frame holds it (another site's frame, too many frames, or it went away). Take a new snapshot.")
     }
 
     private func function(_ declaration: String, arguments: [Any] = [], value: Bool = true) async throws -> [String: Any] {
@@ -841,6 +829,39 @@ final class MCPInput {
         if let raw = value["reason"] as? String, let reason = TargetFailure.Reason(rawValue: raw),
            let message = value["message"] as? String {
             throw TargetFailure.inspection(reason, message)
+        }
+        guard let childFrame, value["hasHitPoint"] as? Bool == true else { return value }
+        return try await inMainViewport(value, of: childFrame, hit: hit)
+    }
+
+    /// Where the frame's content starts in the main viewport's CSS pixels (what Input.dispatchMouseEvent takes).
+    /// Read each time: the page may scroll or move the frame, and the box accounts for nesting.
+    // shortcut: transformed iframes are offset by their untransformed content box, upgrade when an agent hits one
+    private func frameOrigin(_ frame: String) async throws -> CGPoint {
+        do {
+            let owner = try await call("DOM.getFrameOwner", ["frameId": frame])
+            let box = try await call("DOM.getBoxModel", ["backendNodeId": owner["backendNodeId"] as? Int ?? 0])
+            guard let quad = (box["model"] as? [String: Any])?["content"] as? [Double], quad.count == 8 else { throw Failure(message: "No frame box.") }
+            return CGPoint(x: quad[0], y: quad[1])
+        } catch let failure as MCPCDP.Failure where failure.dialog == nil {
+            throw Failure(message: "Stale ref: the frame is gone or has no box. Take a new snapshot.")
+        }
+    }
+
+    /// A frame's inspection with its point in the main viewport, checked against what the parent pages draw
+    /// over the frame, which the frame's own hit test can't see.
+    private func inMainViewport(_ inspection: [String: Any], of frame: String, hit: Bool) async throws -> [String: Any] {
+        var value = inspection
+        let origin = try await frameOrigin(frame)
+        let x = (value["x"] as? Double ?? 0) + origin.x, y = (value["y"] as? Double ?? 0) + origin.y
+        value["x"] = x
+        value["y"] = y
+        // A point outside the main viewport hits nothing; the target then needs scrolling, as one inside the frame does.
+        let hitFrame = (try? await call("DOM.getNodeForLocation", ["x": Int(x.rounded(.down)), "y": Int(y.rounded(.down))]))?["frameId"] as? String
+        if hitFrame != frame {
+            if hit { throw TargetFailure.inspection(.covered, "Error: Target is covered by another element.") }
+            value["covered"] = true
+            if hitFrame == nil { value["inViewport"] = false }
         }
         return value
     }
@@ -1067,7 +1088,9 @@ final class MCPInput {
                 ? "Several options match \"\(wanted)\": \(showing). Use a fuller label, or page_click the option."
                 : showing.isEmpty ? "No options appeared for this control. Open it with page_click and click the option." : "No option matches \"\(wanted)\". Showing: \(showing).")
         }
-        let point = CGPoint(x: x, y: y)
+        var origin = CGPoint.zero
+        if let childFrame { origin = try await frameOrigin(childFrame) }
+        let point = CGPoint(x: x + origin.x, y: y + origin.y)
         for step in path(to: point) {
             try await self.step(step)
             _ = try await call("Input.dispatchMouseEvent", ["type": "mouseMoved", "x": step.point.x, "y": step.point.y, "buttons": 0])

@@ -457,7 +457,9 @@ held 8–25 ms with 6–30 ms gaps.
   more) during pointer movement before the button is pressed, Cra polls for up to 300 ms for two
   consecutive samples within 2 px and realigns once before clicking (stationary targets incur no
   extra delay; retries never happen after mouse press or during `page_drag`). A right-click reaches
-  the page's `contextmenu` handler, but no native menu opens over your screen.
+  the page's `contextmenu` handler, but no native menu opens over your screen. A ref in a
+  same-site iframe gets the same checks, including an element of the parent page drawn over the
+  iframe; a ref Cra can't find in a same-site frame fails instead of clicking where its box was.
 - **Typing** up to 100 pieces goes in key by key, so search boxes and autocompletes react as they
   would to you. Longer text, up to 20,000 characters, goes in as committed text per line, like a
   paste. `\n` is the Enter key: a new line in a textarea or editor, a submit in a one-line field.
