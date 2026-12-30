@@ -186,7 +186,7 @@ struct MCPSnapshotDiffTests {
         let delta = history.apply(snapshot: Self.makeSnapshot(elements: afterRows), scope: scope, since: baseID)
         #expect(delta["diffFallback"] == nil)
         #expect(delta["unchanged"] == nil)
-        #expect(delta["changed"] != nil && delta["diffFallback"] == nil)
+        #expect(delta["elements"] == nil)
         #expect(delta["since"] as? String == baseID)
         #expect(delta["snapshotId"] as? String == "s-beef0001-2")
         #expect(delta["reordered"] == nil)
