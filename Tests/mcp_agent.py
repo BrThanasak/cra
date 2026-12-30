@@ -2148,6 +2148,19 @@ try:
           "another tab" in failure(client.tool("tab_move", tabId=spare, folder="Agent work", after=spare.upper()))
           and (row()["space"], row()["section"], row().get("folder")) == (origin["space"], origin["section"], origin.get("folder")),
           row())
+    anchor = value(client.tool("tab_open", url=url + "/index.html?move-anchor"))["tabId"]
+    pane = value(client.tool("tab_open", url=url + "/index.html?move-pane", splitWith=anchor))["tabId"]
+    before = row()
+    for options in ({}, {"section": "pinned"}):
+        response = client.tool("tab_move", tabId=spare, after=anchor, **options)
+        rows = {t["id"]: t for t in value(client.tool("tabs_list"))}
+        moved = rows[spare]
+        check("tab_move refuses after a split pane" + (" before pinning" if options else ""),
+              "split" in (failure(response) or "") and "splitId" not in moved
+              and (moved["space"], moved["section"], moved.get("folder")) == (before["space"], before["section"], before.get("folder"))
+              and rows[anchor].get("splitPaneCount") == 2, [response, moved, rows[anchor]])
+    value(client.tool("tab_close", tabId=pane))
+    value(client.tool("tab_close", tabId=anchor))
     # promise: #2133
     # Folders an agent makes can be renamed and deleted; a delete never archives the user's tabs unasked.
     value(client.tool("tab_move", tabId=spare, folder="Agent work"))

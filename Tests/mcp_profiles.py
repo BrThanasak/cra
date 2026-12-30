@@ -46,6 +46,18 @@ for title, profile in (("Home", None), ("Work", work)):
         space[kind + "ContainerID"] = container
         sidebar["items"].append({"id": container, "children": [], "isUnread": False, "createdAt": space["createdAt"],
                                  "data": {"container": {"_0": {kind: {"spaceID": space_id}}}}})
+        if title == "Home" and kind == "pinned":
+            live_folder = str(uuid.uuid4()).upper()
+            live_tab = str(uuid.uuid4()).upper()
+            live_url = "https://github.com/example/app/pull/1"
+            sidebar["items"][-1]["children"].append(live_folder)
+            sidebar["items"].append({"id": live_folder, "parentID": container, "title": "Agent Live",
+                                     "children": [live_tab], "isUnread": False, "createdAt": space["createdAt"],
+                                     "data": {"folder": {}}, "liveFolder": {"source": "github"}})
+            sidebar["items"].append({"id": live_tab, "parentID": live_folder, "children": [], "isUnread": False,
+                                     "createdAt": space["createdAt"], "data": {"tab": {"_0": {
+                                         "url": live_url, "savedURL": live_url, "savedTitle": "Fix the thing",
+                                         "faviconKey": "github.com", "liveItemURL": live_url}}}})
     sidebar["spaceOrder"].append(space_id)
     sidebar["spaces"].append(space)
 (data / "sidebar.json").write_text(json.dumps(sidebar))
@@ -178,6 +190,15 @@ try:
     value(agent.tool("site_notes", action="set", tabId=office, text="shared notes"))
     check("under All profiles notes stay in the shared folder", any(p.suffix == ".md" for p in (data / "Notes").iterdir()))
     check("under All profiles Claude in Chrome's host is linked", eventually(claude_host.exists))
+
+    before = listed()[home]
+    for target in ({"folder": "Agent Live"}, {"after": live_tab}):
+        response = agent.tool("tab_move", tabId=home, **target)
+        row = listed()[home]
+        expected = "is a live folder; change it in Cra." if "folder" in target else "live folder"
+        check("tab_move refuses a live folder as " + next(iter(target)),
+              expected in (failure(response) or "") and "folder" not in row
+              and (row["section"], row["space"]) == (before["section"], before["space"]), [response, row])
 
     command("cra://debug?mcpProfile=off&profile=all")
     eventually(lambda: "profiles" in saved())
