@@ -288,7 +288,9 @@ a target: ref, selector or x/y.`).
 
 `page_snapshot` returns the page's elements with refs. A ref points at one node and never moves
 to another: if the page replaces the node, the ref is stale and the tool says so; take a new
-snapshot. Big pages are cut off at 600 elements (or `maxElements`, 1–600) or 120,000 serialized bytes
+snapshot. Each document hands out at most 2000 refs; past that, rows come without `ref` and the
+reply (snapshot, `since` replies and an action's change report) carries `refLimit` saying how many
+and what to do (`selector` or x/y, or reload or navigate for fresh refs). Big pages are cut off at 600 elements (or `maxElements`, 1–600) or 120,000 serialized bytes
 (`truncated: true` with `truncatedBy: "elements"` or `"bytes"`, `totalMatched`, optional
 `omittedRoles` capped at 10 keys with the tail folded into `"other"`, and a matching `hint`;
 non-truncated responses omit `totalMatched` and `omittedRoles`).
