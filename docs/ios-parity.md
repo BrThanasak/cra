@@ -53,6 +53,13 @@ Remove, which unpins a pinned tab and archives a Today tab. Both go in the same 
 requests. A Mac archives a Today tab only while it is still on the page the phone showed. A Mac on 1.0.5 or older skips
 `rename` and `archive`. A live folder's tabs have no menu, as the folder fills itself.
 
+**A long press on a folder in the Spaces (X, @jst_tan 30 Dec 2026, not confirmed in Arc Search).** From the Mac's folder
+menu: Rename…, Move to ▸ (the Spaces, ✓ on the folder's own) and Delete Folder, which asks first when the folder holds
+tabs, as the phone has no ⌘Z. A move to a Space on another profile asks what the Mac asks (`ProfileMove`). They go as
+`renameFolder`, `moveFolder` and `deleteFolder` requests, and a Mac does what its own menu does: a moved folder goes last in
+the Space's pinned tabs, a deleted one's tabs to the Archive. A Mac on 1.0.8 or older skips them, and they wait up to 30
+days for a newer one. Live folders, folders inside them and Today's groups have no menu.
+
 **The reference.** Arc Search cannot be installed in the simulator (no App Store there, no Mac
 build). The footage and screenshots used are in `build/ios-reference/` of the worktree (not in
 git); [arc-search-reference.md](arc-search-reference.md) lists more. On 23 November 2026 Arc

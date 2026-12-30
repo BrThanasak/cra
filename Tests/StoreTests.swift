@@ -9773,6 +9773,7 @@ enum StoreTests {
         syncKeepsGlassWhenAnOlderMacOmitsIt()
         syncCarriesOutPinsFromThePhone()
         syncCarriesOutRemovesAndNamesFromThePhone()
+        syncCarriesOutFolderChangesFromThePhone()
         syncPutsTabsLeftOnThePhoneInToday()
     }
 
@@ -10784,6 +10785,50 @@ enum StoreTests {
         let listed = (try? Data(contentsOf: bundle.appendingPathComponent(SettingsSync.manifestName)))
             .flatMap { try? decoder.decode(SyncManifest.self, from: $0) }?.phonePinsHandled ?? [:]
         expect(phone.requests.count == 3 && Set(listed.keys).isSuperset(of: phone.requests.map(\.id)), "the manifest lists all three, for the phone to drop")
+        expect(store.integrityProblems().isEmpty, "the sidebar is sound")
+    }
+
+    /// Rename…, Move to ▸ and Delete Folder on a folder in the iPhone's Spaces (X, @jst_tan 30 Dec 2026): the Mac does what
+    /// its own folder menu does, and lists them as handled.
+    @MainActor
+    private static func syncCarriesOutFolderChangesFromThePhone() {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("cra-sync-\(UUID().uuidString)", isDirectory: true)
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let clock = ManualScheduler()
+        let store = SidebarStore(clock: clock)
+        let space = store.orderedSpaces[0]
+        let play = store.createSpace(title: "Play", emoji: "🎮", focus: false)
+        let docs = store.createFolder(named: "Docs", in: space.pinnedContainerID)
+        let page = store.createTab(url: "https://docs.example/", in: space.id, pinned: true, select: false)
+        store.moveItem(page.id, to: docs.id, index: nil)
+        let old = store.createFolder(named: "Old", in: space.pinnedContainerID)
+        let inner = store.createFolder(named: "Inner", in: old.id)
+        let first = store.createTab(url: "https://old.example/1", in: space.id, pinned: true, select: false)
+        let second = store.createTab(url: "https://old.example/2", in: space.id, pinned: true, select: false)
+        store.moveItem(first.id, to: old.id, index: nil)
+        store.moveItem(second.id, to: inner.id, index: nil)
+        let sync = SettingsSyncService(store: store, clock: clock, device: "Studio", deviceID: "studio")
+        expect(sync.enable(folder: folder) == .synced, "the Mac writes its bundle")
+        var phone = PhonePins()
+        phone.renameFolder(docs.id, to: "Papers", shown: "Docs", in: store.document, now: clock.now)
+        phone.moveFolder(docs.id, to: play.id, in: store.document, now: clock.now)
+        phone.remove(tabID: first.id, in: store.document, now: clock.now)
+        phone.deleteFolder(old.id, in: store.document, now: clock.now)
+        let bundle = folder.appendingPathComponent(SettingsSync.folderName)
+        let encoder = JSONEncoder(); encoder.dateEncodingStrategy = .iso8601
+        try? encoder.encode(phone).write(to: bundle.appendingPathComponent(PhonePins.fileName(device: "PHONE-1")))
+        clock.advance(by: 10)
+        sync.poll()
+        expect(store.item(docs.id)?.title == "Papers", "the folder has the phone's name")
+        expect(store.children(of: play.pinnedContainerID).last?.id == docs.id && store.spaceID(ofItem: page.id) == play.id,
+               "it is last in Play's pinned tabs, its tab with it")
+        expect(store.item(old.id) == nil && store.item(inner.id) == nil, "the deleted folder is gone, and the one in it")
+        expect(Set(store.archive.map(\.id)).isSuperset(of: [first.id, second.id]), "their tabs are in the Archive")
+        let decoder = JSONDecoder(); decoder.dateDecodingStrategy = .iso8601
+        let listed = (try? Data(contentsOf: bundle.appendingPathComponent(SettingsSync.manifestName)))
+            .flatMap { try? decoder.decode(SyncManifest.self, from: $0) }?.phonePinsHandled ?? [:]
+        expect(phone.requests.count == 4 && Set(listed.keys).isSuperset(of: phone.requests.map(\.id)), "the manifest lists all four")
         expect(store.integrityProblems().isEmpty, "the sidebar is sound")
     }
 

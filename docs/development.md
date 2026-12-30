@@ -99,7 +99,7 @@ can't list its data folder's `Easels/`, or can't read an easel file it has no ot
 Settings names what it can't read. A
 watcher on the data folder's `Easels/` writes a change within seconds, as for the sidebar.
 The iPhone pins into a Space without writing the bundle: each phone keeps its own `phone-pins-<device>.json` in the
-folder, requests to pin, unpin, archive or name a tab (`PhonePins` in CraCore, #829, #2866). A Mac whose sidebar holds the folder's latest carries
+folder, requests to pin, unpin, archive or name a tab, and to rename, move or delete a folder (`PhonePins` in CraCore, #829, #2866). A Mac whose sidebar holds the folder's latest carries
 out the requests it hasn't handled at each look (`PhonePins.plan`, `SidebarStore.applyPhonePins`), remembers them in
 `sync.json` and lists them in its next manifest (`phonePins`), written at once when the folder's manifest doesn't list
 them yet. A pinned tab takes the request's id, so two Macs that carry out the same request make one tab.

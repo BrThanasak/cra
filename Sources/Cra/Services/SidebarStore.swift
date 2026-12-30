@@ -1963,7 +1963,8 @@ extension SidebarStore {
     /// What the iPhone asked for through sync (PhonePins.plan, SettingsSyncService): each pinned tab at the end of its
     /// Space's pinned tabs or folder, as Arc puts a pin made on the phone, each tab it unpinned archived as
     /// unpinning it here would, and each tab it left at the top of a Space's Today, following the phone's page after.
-    /// A Today tab removed there is archived, and a tab named there takes the name (#2866).
+    /// A Today tab removed there is archived, and a tab named there takes the name (#2866). A folder renamed, moved to
+    /// another Space or deleted there goes as by its own menu here.
     func applyPhonePins(_ steps: [PhonePins.Step]) {
         var added = false
         var unpinned: [UUID] = []
@@ -1977,6 +1978,13 @@ extension SidebarStore {
                 unpinned.append(id)
             case .rename(let id, let title):
                 rename(id, to: title)
+            case .moveFolder(let id, let space):
+                moveTab(id, toSpace: space)
+            case .deleteFolder(let id):
+                // The tabs removed before it go first, so ⇧⌘T's folder doesn't hold them.
+                archiveTabs(unpinned, reason: .manual)
+                unpinned = []
+                deleteFolder(id)
             case .today(let item):
                 // A tab the phone left (u/VonkOne, Reddit 14 Dec 2026): at the top of the Space's Today, as a new tab goes.
                 guard let parent = item.parentID, items[parent] != nil, items[item.id] == nil else { continue }
