@@ -3,6 +3,17 @@ import Foundation
 /// Each step runs against the same tab with its own permission checks and lease.
 @MainActor
 public enum MCPBatch {
+    private static func textResult(_ texts: [String]) -> Any {
+        func parse(_ text: String) -> Any {
+            (try? JSONSerialization.jsonObject(with: Data(text.utf8), options: [.fragmentsAllowed])) ?? text
+        }
+        switch texts.count {
+        case 0: return NSNull()
+        case 1: return parse(texts[0])
+        default: return texts.map(parse)
+        }
+    }
+
     public static func run(_ steps: [[String: Any]], on id: UUID, compact: Bool = false, disabledTools: () -> Set<String>,
                            canContinue: () -> Bool, perform: (String, [String: Any]) async -> [String: Any]) async -> [String: Any] {
         var content: [[String: Any]] = []
@@ -65,10 +76,17 @@ public enum MCPBatch {
             if intermediate && !failed && stepArguments["changes"] as? Bool != true && structured?["blocker"] == nil {
                 continue
             }
+            var texts: [String] = []
             for item in result["content"] as? [[String: Any]] ?? [] {
-                if item["type"] as? String == "text" { content.append(["type": "text", "text": "\(index + 1). \(tool)\(failed ? " failed" : ""): " + (item["text"] as? String ?? "")]) }
-                else { content.append(item) }
+                if item["type"] as? String == "text" {
+                    let text = item["text"] as? String ?? ""
+                    texts.append(text)
+                    content.append(["type": "text", "text": "\(index + 1). \(tool)\(failed ? " failed" : ""): " + text])
+                } else {
+                    content.append(item)
+                }
             }
+            row["result"] = textResult(texts)
         }
         var structured: [String: Any] = ["steps": rows]
         if failed {

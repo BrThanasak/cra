@@ -510,6 +510,10 @@ accepted an action or that repeating it is safe. A call that ran past its time l
 gives no result at all: neither says whether input reached the page, so read it before
 trying again.
 
+On success, `structuredContent` also carries every field of the JSON text reply, including
+`changes` when present. In the text, `input` names the input path (such as `chromium` or
+`value`). In `structuredContent`, it holds the outcome described above.
+
 On tool errors, `structuredContent.error` gives a stable `code` across all tools (`tool_disabled`,
 `authorization`, `tab_unavailable`, `tab_busy`, `page_unavailable`, `reference_unavailable`,
 `input_failed`, `invalid_argument`, `timed_out`, `failed`), keeping `content` text, `_meta`, and
@@ -581,6 +585,10 @@ tabs, windowless `page_download` transfers and `changes=false` do not set it. `c
   the one-based `step`, `tool`, `status`, zero-based `contentStart` and `contentCount`. A
   screenshot and its description occupy two items. A skipped step points to its “not run”
   line. The entry includes the tool's own `structuredContent` when present.
+  When a step's output appears in `content`, its entry carries `result` as in `cra --json page_batch`.
+  Cra strips the step prefix and parses each text block as JSON, keeping plain text as a string.
+  One block gives a single value, several give an array, and no text gives `null`. Images stay
+  in `content`. Skipped steps and intermediate steps omitted in compact mode have no `result`.
   `succeeded` and `failed` describe the tool reply. `unknown` marks a failed call interrupted
   in flight or an input error that explicitly reports an uncertain outcome. Both error
   statuses stop the batch. `not_run` marks steps skipped after a failure or cancellation.
