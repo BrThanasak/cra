@@ -484,6 +484,7 @@ enum BrowserManagerLifecycleTests {
         fullscreenVideoOwnSpaceCase()
         downloadSourceAdoptionCase()
         downloadOpenedByAddressCase()
+        downloadPageCase()
         fullscreenTabClosedCase()
         askedPageCloseCase()
         fullscreenTabLeftCase()
@@ -1508,6 +1509,27 @@ enum BrowserManagerLifecycleTests {
         _ = manager.ensureRuntime(for: link)
         expect(!download(link), "a tab a page's link opened for a file")
         expect(!manager.takeDownloadOpenedByAddress(), "no download is being reported")
+        manager.closeAll()
+    }
+
+    // promise: #3158
+    @MainActor
+    private static func downloadPageCase() {
+        let store = SidebarStore()
+        let manager = BrowserManager(store: store, favicons: FaviconCache(), container: NSView())
+        func page(_ url: String, _ engine: PageEngine) -> (UUID, CraBrowser) {
+            let id = store.createTab(url: url).id
+            manager.choosePageEngine(engine, for: id, at: url)
+            return (id, manager.ensureRuntime(for: id)!.browser)
+        }
+        let (first, web) = page("https://example.test/first", .webKit)
+        expect(!manager.hasPage(besides: first, sharingProfileOf: web), "the only WebKit tab stays")
+        let (second, chrome) = page("https://example.test/second", .chromium)
+        expect(manager.hasPage(besides: first, sharingProfileOf: web), "a WebKit download can leave a Chromium tab")
+        expect(!manager.hasPage(besides: second, sharingProfileOf: chrome), "Chromium still needs a Chromium page for its reports")
+        _ = page("https://example.test/third", .webKit)
+        manager.unload(second)
+        expect(manager.hasPage(besides: first, sharingProfileOf: web), "a second WebKit tab is enough for a WebKit download")
         manager.closeAll()
     }
 

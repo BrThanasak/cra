@@ -649,11 +649,12 @@ final class BrowserManager: NSObject, @preconcurrency CraBrowserDelegate, WebKit
         rt.addressLoad = false
         return true
     }
-    /// Whether another live Chromium page of `browser`'s profile is open here: a download whose own tab closes is reported
-    /// to it (#3135).
+    /// Chromium needs another Chromium page to receive a closed tab's reports (#3135).
+    /// DownloadHistory keeps a WebKit download alive itself (#3148), so either engine can stay (#3158).
     func hasPage(besides tab: UUID, sharingProfileOf browser: CraBrowser) -> Bool {
         runtimes.contains { id, rt in
-            id != tab && !rt.discarded && rt.browser.isCreated && !rt.browser.isClosed && !(rt.browser is WebKitBrowser)
+            id != tab && !rt.discarded && rt.browser.isCreated && !rt.browser.isClosed
+                && (browser is WebKitBrowser || !(rt.browser is WebKitBrowser))
                 && rt.browser.isIncognito == browser.isIncognito && rt.browser.profilePath == browser.profilePath
         }
     }
