@@ -21,7 +21,7 @@ which is off until then:
 
 Only Cra's own entry changes: the rest of the file, other servers and the entry's other keys
 (an `env`, a timeout) stay, and the file keeps its permissions (a link stays a link). A file Cra
-can't edit safely (JSON with comments, a Codex server written inline) is left alone, and the
+can't edit safely (JSON with comments, a Codex server or `mcp_servers` table written inline) is left alone, and the
 tile says so. A tile says **Added** when the entry runs this Cra, **Update** when it points at
 another copy or an older location (click to fix), and is dimmed when the agent isn't on this Mac.
 Right-click a tile to remove Cra again or show the file. CraDev adds itself as `cra-dev`.
