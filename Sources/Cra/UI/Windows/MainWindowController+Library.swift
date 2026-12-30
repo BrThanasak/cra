@@ -1178,16 +1178,19 @@ extension MainWindowController {
 
     /// A space swipe of `steps` trackpad samples `dx` apart, 8 ms apart (cra://debug?swipe=).
     /// `stall` holds the main thread that many milliseconds right after the release, as a busy space switch does (#613).
+    /// Each sample has the time the fingers were there, as a trackpad's event does, however late a busy Mac gets to it:
+    /// stamped as they ran, samples that ran together had no speed, and the flick went back (GitHub's virtual Mac, #1700).
     func debugSpaceSwipe(dx: CGFloat, steps: Int, stall: Int = 0, dockRelease: String? = nil, interruptVeil: Int? = nil, hold: Int = 0) {
         beginSpaceSwipe()
+        let began = ProcessInfo.processInfo.systemUptime
         for i in 1...max(1, steps) {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.008 * Double(i)) { [weak self] in
-                self?.trackSpaceSwipe(by: dx, at: ProcessInfo.processInfo.systemUptime)
+                self?.trackSpaceSwipe(by: dx, at: began + 0.008 * Double(i))
             }
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.008 * Double(steps + 1) + Double(hold) / 1000) { [weak self] in
             // The lift comes when the fingers leave, after any hold, as a trackpad's ended event does.
-            self?.swipeLiftTime = ProcessInfo.processInfo.systemUptime
+            self?.swipeLiftTime = began + 0.008 * Double(steps + 1) + Double(hold) / 1000
             // How far out the strip stood as the fingers left, in pages: what the settle has left to slide (#1700).
             if let pages = self?.sidebarUI.spaceSwipe { CraLog.note("space swipe lifted \(String(format: "%.2f", Double(abs(pages)))) pages out") }
             self?.endSpaceSwipe()
