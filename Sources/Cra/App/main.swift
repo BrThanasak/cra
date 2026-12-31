@@ -168,7 +168,7 @@ MainActor.assumeIsolated {
     NativeMessagingHosts.setProfileAccess(MCPServer.shared.profileAccess)
     NativeMessagingHosts.link(into: AppPaths.chromiumCache)
 
-    let extensions = ExtensionStore.loadList(profileIsFree: profileIsFree)
+    let extensions = ExtensionStore.loadList(profileIsFree: profileIsFree, knownProfiles: Set(["Default"] + delegate.store.chromiumFolders))
     var paths = extensions.paths
     var scopes = extensions.profiles
     if profileIsFree {

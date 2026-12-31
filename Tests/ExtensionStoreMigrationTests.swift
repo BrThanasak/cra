@@ -368,6 +368,24 @@ enum ExtensionStoreMigrationTests {
             check(ExtensionStore.loadList().profiles == "Profile 1", "one with it keeps the store's: \(ExtensionStore.loadList().profiles ?? "every profile")")
         }
 
+        // A profile deleted before it moved to the store's install: it kept the copy for good, so Settings took the
+        // extension for a copy, and new containers never got it. One made by an import that hasn't opened yet still waits.
+        try run("copy-of-a-deleted-profile") { install in
+            try install.installStoreCopy()
+            try install.writeSettings(install.settings())
+            let scopes = AppPaths.file("extension-profiles.json")
+            try JSONSerialization.data(withJSONObject: [install.id: ["Default", "Profile deleted", "Profile new"]]).write(to: scopes)
+            check(ExtensionStore.loadList(knownProfiles: ["Default", "Profile new"]).profiles == "Profile new",
+                  "a deleted profile leaves the list, one not opened yet keeps its copy: \(ExtensionStore.loadProfiles().folders)")
+            check(ExtensionStore.loadList(profileIsFree: false, knownProfiles: ["Default"]).paths == [install.copy.path],
+                  "another Cra that owns the folder keeps its copy")
+            check(ExtensionStore.loadList(knownProfiles: ["Default"]).paths.isEmpty, "the last one waiting deleted too: nothing loads the copy")
+            check(!FileManager.default.fileExists(atPath: install.copy.path), "so it goes")
+            let store = ExtensionStore()
+            check(store.entries.count == 1 && store.entries.first?.managedByChrome == true && store.entries.first?.source == .webStore,
+                  "and Settings has the store's install, which it can share")
+        }
+
         // A copy no profile has from the store: nothing to install, as before.
         try run("only-a-copy") { install in
             try install.writeSettings([install.id: ["location": 8, "path": install.copy.path]])

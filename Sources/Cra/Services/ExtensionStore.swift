@@ -233,7 +233,8 @@ extension ExtensionStore {
 
     /// The folders --load-extension loads at start-up, in name order, and the switch that says
     /// which profiles load each (CraEngineRuntime.setExtensionPaths).
-    nonisolated static func loadList(profileIsFree: Bool = true) -> (paths: [String], profiles: String?) {
+    /// `knownProfiles`: the sidebar's profile folders; a copy stops waiting for a profile that is neither there nor on disk.
+    nonisolated static func loadList(profileIsFree: Bool = true, knownProfiles: Set<String>? = nil) -> (paths: [String], profiles: String?) {
         let fm = FileManager.default
         if profileIsFree {
             let restored = HotReloadSyncLimits.recoverStagingIfNeeded(extensionsDir: directory,
@@ -248,6 +249,7 @@ extension ExtensionStore {
             ExtensionImporter.settings(inProfile: AppPaths.chromiumCache.appendingPathComponent(profile, isDirectory: true))
         }
         if profileIsFree {
+            if let knownProfiles { dropCopiesOfGoneProfiles(existing: knownProfiles.union(profiles)) }
             dropWebStoreCopies(profiles: profiles, settings: settings)
             dropUnpackedCopies(profiles: profiles, settings: settings)
         }
@@ -341,6 +343,29 @@ extension ExtensionStore {
                                                   updateURL: m["update_url"] as? String) else { return nil }
             return (name, m)
         }
+    }
+
+    /// A Web Store copy stops waiting for profiles that were deleted; one no profile is left for goes (#3172). Before
+    /// Chromium starts, as dropWebStoreCopies.
+    nonisolated private static func dropCopiesOfGoneProfiles(existing: Set<String>) {
+        let before = loadProfiles()
+        guard before.folders.values.contains(where: { !existing.isSuperset(of: $0) }) else { return }
+        var scopes = before
+        for copy in webStoreCopies() {
+            var next = scopes
+            if next.dropGoneProfiles(folder: copy.folder, existing: existing) {
+                do { try FileManager.default.removeItem(at: directory.appendingPathComponent(copy.folder, isDirectory: true)) }
+                catch {
+                    CraLog.note("extension \(copy.folder): could not remove a deleted profile's copy (\(error.localizedDescription))")
+                    continue
+                }
+            }
+            if next != scopes { CraLog.note("extension \(copy.folder): its imported copy no longer waits for a deleted profile") }
+            scopes = next
+        }
+        guard scopes != before else { return }
+        do { try saveProfiles(scopes) }
+        catch { CraLog.note("extension migration: could not save profile scopes (\(error.localizedDescription))") }
     }
 
     /// Each profile where the store has installed a copy's extension stops loading the copy;
