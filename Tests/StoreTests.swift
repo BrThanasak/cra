@@ -14613,9 +14613,18 @@ enum StoreTests {
         defer { store.remove(); waitForPersistenceWrites() }
 
         Perf.attach(nil)
-        var writes = 0
+        // Read below while the queue's thread may be writing: a plain `var` there is a data race (thread sanitizer,
+        // 31 Dec 2026).
+        final class Count: @unchecked Sendable {
+            private let lock = NSLock()
+            private var stored = 0
+            var value: Int { lock.withLock { stored } }
+            func add() { lock.withLock { stored += 1 } }
+        }
+        let counted = Count()
+        var writes: Int { counted.value }
         Perf.attach { fact in
-            if case .count(.fileSaved, let key, _, _) = fact, key == name { writes += 1 }
+            if case .count(.fileSaved, let key, _, _) = fact, key == name { counted.add() }
         }
         defer { Perf.attach(nil) }
 
