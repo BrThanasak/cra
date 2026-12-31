@@ -62,7 +62,11 @@ public enum CleanURL {
         let address = withoutTrackers(url)
         // Markdown's angle-bracket form keeps an unpaired parenthesis from ending the link early or leaving it open.
         // Paired ones (Wikipedia's Foo_(bar)) are read as they are, also by apps that don't know the brackets.
-        return "[\(title)](\(parenthesesPair(in: address) ? address : "<\(address)>"))"
+        // The title can close the label early or escape its closing bracket (#3196).
+        let label = title.replacingOccurrences(of: "\\", with: "\\\\")
+            .replacingOccurrences(of: "[", with: "\\[")
+            .replacingOccurrences(of: "]", with: "\\]")
+        return "[\(label)](\(parenthesesPair(in: address) ? address : "<\(address)>"))"
     }
 
     private static func parenthesesPair(in address: String) -> Bool {
