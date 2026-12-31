@@ -37,7 +37,8 @@ public enum CleanURL {
         let siteKeys = siteKeys(String(url[..<q]))
         let kept = pairs.filter { pair in
             let key = pair.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false).first.map(String.init) ?? ""
-            let lower = key.lowercased()
+            // Match the name once decoded, but copy the original pairs we keep (#3195).
+            let lower = (key.removingPercentEncoding ?? key).lowercased()
             return !(trackerPrefixes.contains { lower.hasPrefix($0) } || trackerKeys.contains(lower) || siteKeys.contains(lower))
         }
         guard kept.count != pairs.count else { return url }

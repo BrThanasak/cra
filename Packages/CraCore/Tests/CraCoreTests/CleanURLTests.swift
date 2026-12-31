@@ -84,6 +84,17 @@ struct CleanURLTests {
         }
     }
 
+    @Test(.bug("https://github.com/crabrowser/cra/issues/3195"))
+    func encodedTrackerNamesLeaveTheRestOfTheLinkAsWritten() {
+        let url = "https://example.com/a?%75tm_source=mail&%69d=a%2Fb&%66bclid=1&next=a%26fbclid%3Dx&utM%5fcampaign=2#top"
+        #expect(CleanURL.withoutTrackers(url) == "https://example.com/a?%69d=a%2Fb&next=a%26fbclid%3Dx#top")
+        #expect(CleanURL.withoutTrackers("https://old.reddit.com/r/swift?share%5Fid=1") == "https://old.reddit.com/r/swift")
+        for other in ["share%5Fid=1", "%2575tm_source=mail", "fbclid%3D1", "%GG=1", "id=7#p?%66bclid=1"] {
+            let link = "https://example.com/a?\(other)"
+            #expect(CleanURL.withoutTrackers(link) == link)
+        }
+    }
+
     @Test func keepsTheFragmentAndOrder() {
         #expect(CleanURL.withoutTrackers("https://example.com/?b=2&utm_campaign=z&a=1#top")
             == "https://example.com/?b=2&a=1#top")
