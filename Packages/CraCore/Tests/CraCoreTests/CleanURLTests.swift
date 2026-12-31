@@ -40,6 +40,16 @@ struct CleanURLTests {
         #expect(rendered.runs.allSatisfy { $0.link?.absoluteString == url })
     }
 
+    @Test(.bug("https://github.com/crabrowser/cra/issues/3196")) func aTitleWithPairedBracketsIsCopiedAsWritten() throws {
+        for title in ["[Bug]: Crash on launch", "Notes [draft] [v2]", "[a][b]", "[[wiki]]"] {
+            let markup = CleanURL.markdown(title: title, url: "https://example.com/1")
+            #expect(markup == "[\(title)](https://example.com/1)")
+            let rendered = try AttributedString(markdown: markup)
+            #expect(String(rendered.characters) == title)
+            #expect(rendered.runs.allSatisfy { $0.link?.absoluteString == "https://example.com/1" })
+        }
+    }
+
     @Test func dropsTrackingParameters() {
         #expect(CleanURL.withoutTrackers("https://example.com/a?utm_source=x&utm_medium=y&id=4&fbclid=abc")
             == "https://example.com/a?id=4")
