@@ -48,6 +48,23 @@ struct ExtensionStartUpPagesTests {
         #expect(!pages.drops(profile: "Default", at: launch + 2, alreadyOpen: false), "at launch too")
     }
 
+    @Test(.bug("https://github.com/crabrowser/cra/issues/3175"))
+    func anActionInWorkKeepsTabsFromWorkAndItsProfileOnly() {
+        var pages = ExtensionStartUpPages(launchedAt: launch, hasNewExtension: false)
+        let work = TabContainer.starters()[1]
+        let shopping = TabContainer.starters()[3]
+        pages.profileLoaded(work.directoryName, at: launch + 20)
+        pages.profileLoaded(shopping.directoryName, at: launch + 20)
+        pages.profileLoaded("Profile B1", at: launch + 20)
+        #expect(pages.drops(profile: work.directoryName, at: launch + 21, alreadyOpen: false))
+        pages.extensionUsed(profile: "Profile B1", container: work, at: launch + 22)
+        #expect(!pages.drops(profile: work.directoryName, at: launch + 23, alreadyOpen: false))
+        #expect(!pages.drops(profile: "Profile B1", at: launch + 23, alreadyOpen: false))
+        #expect(pages.drops(profile: shopping.directoryName, at: launch + 23, alreadyOpen: false))
+        pages.profileLoaded(work.directoryName, at: launch + 60)
+        #expect(pages.drops(profile: work.directoryName, at: launch + 61, alreadyOpen: false))
+    }
+
     @Test func aUseBeforeTheProfileLoadedDoesntCount() {
         var pages = ExtensionStartUpPages(launchedAt: launch, hasNewExtension: false)
         pages.extensionUsed(profile: "Profile B1", at: launch + 5)
