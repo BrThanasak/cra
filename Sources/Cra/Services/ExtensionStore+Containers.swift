@@ -23,10 +23,11 @@ extension ExtensionStore {
         } catch { CraLog.note("container extensions: could not save (\(error.localizedDescription))") }
     }
 
-    /// The extensions each profile folder has that Cra can put in a container: the Web Store's, and uBlock Origin.
+    /// The extensions each profile folder has that Cra can put in a container: the Web Store's, and uBlock Origin. One a
+    /// profile has from the store counts also while another still loads the copy an import made of it (#3172).
     var installableIDsByProfile: [String: Set<String>] {
         var byProfile: [String: Set<String>] = [:]
-        for e in entries where e.managedByChrome && e.source != nil {
+        for e in entries where e.storeInstall != nil || (e.managedByChrome && e.source != nil) {
             for p in e.profiles ?? [] { byProfile[p, default: []].insert(e.extensionID) }
         }
         return byProfile

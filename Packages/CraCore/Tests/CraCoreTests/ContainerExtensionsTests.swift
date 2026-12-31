@@ -95,6 +95,19 @@ struct ContainerExtensionsTests {
         #expect(scopes.commandLineValue(forFolders: ["one"]) == "Default")
     }
 
+    /// Bitwarden from the store in Default, still the imported copy in Hobbies: a container that has the store's install
+    /// keeps it at the next launch, and one that doesn't loads the copy.
+    @Test(.bug("https://github.com/crabrowser/cra/issues/3172"))
+    func aCopyStaysOutOfAContainerWithTheStoresInstall() {
+        let scopes = ExtensionProfiles(folders: ["bitwarden": [hobbies], "own": [hobbies]])
+        let containers = [work.directoryName, bank.directoryName]
+        #expect(scopes.commandLineValue(forFolders: ["bitwarden", "own"], containers: containers,
+                                        storeInstalls: ["bitwarden": [work.directoryName]])
+                == [[hobbies, bank.directoryName], [hobbies] + containers].map { $0.sorted().joined(separator: "|") }.joined(separator: ","))
+        #expect(scopes.commandLineValue(forFolders: ["bitwarden"], containers: containers,
+                                        storeInstalls: ["bitwarden": Set(containers)]) == hobbies)
+    }
+
     @Test(.bug("https://github.com/crabrowser/cra/issues/1535"))
     func theRecordReadsWhatItWrites() throws {
         let record = ContainerExtensions(installed: [work.directoryName: ["op"]])

@@ -159,6 +159,9 @@ extension ExtensionStore {
         /// The Chrome Web Store's own install in some profile, or Chromium's external install of an extension the store
         /// has (ExternalInstalls), which Settings can share with every profile (discussion #595).
         var fromWebStore = false
+        /// The folder of the store's install in the first profile that has one, also while other profiles still load the
+        /// copy an import made (#3172); nil: no profile has it from the store.
+        var storeInstall: URL?
         /// Where Cra gets it from for another profile; nil: Settings can't share it.
         @MainActor var source: ExtensionSource? {
             ExtensionSource.of(id: extensionID, fromWebStore: fromWebStore, uBlockOrigin: UBlockOriginInstall.currentID,
@@ -241,17 +244,21 @@ extension ExtensionStore {
         // Before Chromium starts: a copy the store already installed in a profile must not load
         // there again, or --load-extension would put the copy back over the store's install.
         let profiles = chromiumProfiles()
+        let settings = ExtensionImporter.memoizedSettingsLookup { profile in
+            ExtensionImporter.settings(inProfile: AppPaths.chromiumCache.appendingPathComponent(profile, isDirectory: true))
+        }
         if profileIsFree {
-            let settings = ExtensionImporter.memoizedSettingsLookup { profile in
-                ExtensionImporter.settings(inProfile: AppPaths.chromiumCache.appendingPathComponent(profile, isDirectory: true))
-            }
             dropWebStoreCopies(profiles: profiles, settings: settings)
             dropUnpackedCopies(profiles: profiles, settings: settings)
         }
         let names = ((try? fm.contentsOfDirectory(atPath: directory.path)) ?? []).sorted()
             .filter { fm.fileExists(atPath: directory.appendingPathComponent($0).appendingPathComponent("manifest.json").path) }
+        let containers = containerFoldersForLoadList()
+        let storeInstalls = containers.isEmpty ? [:] : Dictionary(uniqueKeysWithValues: webStoreCopies().map { copy in
+            (copy.folder, Set(containers.filter { hasStoreInstall(copy.folder, inProfile: $0, settings: settings($0)) }))
+        })
         return (names.map { loadFolder(directory.appendingPathComponent($0, isDirectory: true)).path },
-                loadProfiles().commandLineValue(forFolders: names, containers: containerFoldersForLoadList()))
+                loadProfiles().commandLineValue(forFolders: names, containers: containers, storeInstalls: storeInstalls))
     }
 
     /// The folder Chromium loads for Extensions/<name>: an extension an app ships is a link to its folder in the app
@@ -666,7 +673,7 @@ extension ExtensionStore {
 
     func installShared(_ id: String, profile: String, using browser: CraBrowser?) {
         // The manifest of an install another profile has: the store's version may not ask for more than it.
-        guard let folder = entries.first(where: { $0.extensionID == id })?.url,
+        guard let entry = entries.first(where: { $0.extensionID == id }), case let folder = entry.storeInstall ?? entry.url,
               let data = try? Data(contentsOf: folder.appendingPathComponent("manifest.json")),
               let manifest = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
             CraLog.note("shared extension \(id): no profile has it to install from; not added to \(profile)")
@@ -911,6 +918,10 @@ extension ExtensionStore {
                 if loaded.contains(e.id) {
                     guard let i = list.firstIndex(where: { $0.extensionID == e.id }), list[i].profiles?.contains(profile) == false else { continue }
                     list[i].profiles?.insert(profile)
+                    let own = settings[profile]?[e.id] as? [String: Any]
+                    if list[i].storeInstall == nil, WebStoreInstalls.isStoreInstall(settings: own) || ExternalInstalls.isFromWebStore(settings: own) {
+                        list[i].storeInstall = e.folder
+                    }
                     if !e.isEnabled { list[i].disabledProfiles.insert(profile) }
                     if incognito[profile]?.contains(e.id) == true { list[i].incognitoProfiles.insert(profile) }
                     continue
@@ -926,7 +937,10 @@ extension ExtensionStore {
                 guard let i else { continue }
                 managed[i].profiles?.insert(profile)
                 let own = settings[profile]?[e.id] as? [String: Any]
-                if WebStoreInstalls.isStoreInstall(settings: own) || ExternalInstalls.isFromWebStore(settings: own) { managed[i].fromWebStore = true }
+                if WebStoreInstalls.isStoreInstall(settings: own) || ExternalInstalls.isFromWebStore(settings: own) {
+                    managed[i].fromWebStore = true
+                    managed[i].storeInstall = managed[i].storeInstall ?? e.folder
+                }
                 if !managed[i].fromWebStore, e.location == UnpackedCopies.unpackedLocation, managed[i].url == e.folder {
                     managed[i].installLocation = e.location
                 }
