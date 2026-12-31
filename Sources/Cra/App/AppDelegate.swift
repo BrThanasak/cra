@@ -4372,6 +4372,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
                 // shortcuts through NSApp.servicesMenu: without one they did nothing in Cra. AppKit keeps the
                 // first menu it is given, so every rebuild moves that one menu into the new row.
                 let services = Self.servicesMenu
+                services.title = AppMenu.servicesTitle
                 services.supermenu?.items.first { $0.submenu === services }?.submenu = nil
                 appMenu.addItem(withTitle: AppMenu.servicesTitle, action: nil, keyEquivalent: "").submenu = services
                 if NSApp.servicesMenu !== services { NSApp.servicesMenu = services }

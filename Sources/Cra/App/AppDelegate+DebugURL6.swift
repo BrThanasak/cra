@@ -84,10 +84,10 @@ extension AppDelegate {
         }
         // l10nMenus=<label>: the menu bar's titles, two levels down, that aren't in the pseudo-language
         // (CRA_PSEUDO_L10N=1, scenario l10n-pseudo, #240), and how many items do nothing (dead: an item made for an
-        // action id Cra doesn't have). AppKit's own (Services, the window list) are left out.
+        // action id Cra doesn't have). AppKit's own (what's in Services, the window list) are left out.
         if let label = dict["l10nMenus"] {
             // AppKit's own rows, in the Mac's language whatever Cra's is, and the engine's name and number.
-            let notOurs: Set<String> = ["Services", "Writing Tools", "AutoFill", "Start Dictation…", "Emoji & Symbols",
+            let notOurs: Set<String> = ["Writing Tools", "AutoFill", "Start Dictation…", "Emoji & Symbols",
                                         EngineVersion.label(chromium: CraEngineRuntime.chromiumVersion())]
             var titles: [String] = [], dead: [String] = []
             func walk(_ menu: NSMenu, depth: Int) {
