@@ -34,9 +34,10 @@ public struct ExtensionStartUpPages: Sendable {
         profileLoads[folder] = date
     }
 
-    /// The person ran one of `profile`'s extensions: its toolbar button, popup or keyboard shortcut.
-    public mutating func extensionUsed(profile: String, at date: Date) {
+    /// The extension can open the tab from the space's profile or the selected tab's own container (#3175).
+    public mutating func extensionUsed(profile: String, container: TabContainer? = nil, at date: Date) {
         extensionUses[profile] = date
+        if let container { extensionUses[container.directoryName] = date }
     }
 
     private func starting(profile: String?, at now: Date) -> Bool {

@@ -3438,8 +3438,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     private var extensionCommandPress: TimeInterval?
 
     /// The person ran one of a profile's extensions: what it opens next is theirs, not a start-up page (#1558).
-    func noteExtensionUse(profile: String) {
-        startUpPages?.extensionUsed(profile: profile, at: Date())
+    func noteExtensionUse(in window: MainWindowController) {
+        let container = window.selectedTabID.flatMap { store.container(ofItem: $0) }
+        startUpPages?.extensionUsed(profile: window.profileDirectoryName, container: container, at: Date())
     }
 
     private func runExtensionCommand(_ event: NSEvent) -> Bool {
@@ -3457,7 +3458,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
               let binding = ExtensionCommands.binding(in: bindings, characters: event.charactersIgnoringModifiers ?? "",
                                                       keyCode: event.keyCode, modifiers: event.modifierFlags.rawValue) else { return false }
         extensionCommandPress = event.timestamp
-        noteExtensionUse(profile: main.profileDirectoryName)
+        noteExtensionUse(in: main)
         guard ExtensionCommands.opensPopup(binding.command) else {
             // Its own command: the engine delivers it to the extension with this page as the active tab (engine -19).
             let page = main.currentBrowser
