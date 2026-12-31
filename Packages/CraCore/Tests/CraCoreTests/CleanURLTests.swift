@@ -30,6 +30,16 @@ struct CleanURLTests {
         #expect(CleanURL.markdown(title: "Foo", url: "https://example.com/)(") == "[Foo](<https://example.com/)(>)")
     }
 
+    @Test(.bug("https://github.com/crabrowser/cra/issues/3196"),
+          arguments: ["How to type ]", "Budget [draft", "Path\\", "A \\[label]", "[News] Update", "a [b](c)"])
+    func theWholeTitleIsTheLink(_ title: String) throws {
+        let url = "https://example.com/read?q=1)"
+        let markup = CleanURL.markdown(title: title, url: url + "&utm_source=mail")
+        let rendered = try AttributedString(markdown: markup)
+        #expect(String(rendered.characters) == title)
+        #expect(rendered.runs.allSatisfy { $0.link?.absoluteString == url })
+    }
+
     @Test func dropsTrackingParameters() {
         #expect(CleanURL.withoutTrackers("https://example.com/a?utm_source=x&utm_medium=y&id=4&fbclid=abc")
             == "https://example.com/a?id=4")
